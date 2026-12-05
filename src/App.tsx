@@ -1,122 +1,122 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import React, { useState } from 'react';
+import { useAuthAndProfile } from './hooks/useAuthAndProfile';
+import { useCounterAttackCheck } from './hooks/useCounterAttackCheck';
+import { useWorkoutLogger } from './hooks/useWorkoutLogger';
+import { QuestArena } from './components/QuestArena';
+import { WorkoutLoggerModal } from './components/WorkoutLoggerModal';
+import { BottomTabBar, type AppTab } from './components/BottomTabBar';
+import { GearScreen } from './components/GearScreen';
+import { RivalsScreen } from './components/RivalsScreen';
+import { AuthScreen } from './components/AuthScreen';
 
-function App() {
-  const [count, setCount] = useState(0)
+export function App() {
+  const { 
+    profile,
+    loading,
+    error,
+    signIn,
+    signUp,
+    updateProfile
+  } = useAuthAndProfile();
+  const {
+    logWorkout,
+    logging,
+    lastOutcome,
+    clearOutcome,
+  } = useWorkoutLogger({ profile, updateProfile });
+
+  const [activeTab, setActiveTab] = useState<AppTab>('quest');
+  const [loggerOpen, setLoggerOpen] = useState(false);
+  const [isAttacking, setIsAttacking] = useState(false);
+
+  const handleLogWorkout = async (params: Parameters<typeof logWorkout>[0]) => {
+    const outcome = await logWorkout(params);
+    if (outcome && outcome.damageDealt > 0) {
+      setIsAttacking(true);
+      if ('vibrate' in navigator) navigator.vibrate([40, 30, 80]);
+      setTimeout(() => setIsAttacking(false), 350);
+    }
+    return outcome;
+  };
+
+  const { counterAttackAlert, dismissCounterAttackAlert } = useCounterAttackCheck({
+    profile,
+    updateProfile,
+  });
+
+  if (loading) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm font-bold text-amber-400">
+        Loading FitQuest...
+      </div>
+    );
+  }
+
+  if (!profile) {
+    return (
+      <AuthScreen error={error} loading={loading} onSignIn={signIn} onSignUp={signUp}/>
+    );
+  }
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+    <div
+      className="mx-auto min-h-screen max-w-md bg-slate-950 select-none"
+      style={{ paddingTop: 'env(safe-area-inset-top)' }}
+    >
+      {counterAttackAlert?.triggered && (
+        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/80 px-4 py-3 text-xs text-rose-100">
+          <div>
+            <div className="font-extrabold text-rose-300">
+              {profile.enemy_name} Counter-Attacked! ({counterAttackAlert.missedWindows}d idle)
+            </div>
+            <div className="mt-0.5 text-rose-200/90">
+              Took <strong>-{counterAttackAlert.damageTaken} HP</strong> after Defense mitigation.
+              {counterAttackAlert.retreatedToCamp && ' You retreated to camp to recover.'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={dismissCounterAttackAlert}
+            className="shrink-0 rounded-xl bg-rose-500/20 px-2.5 py-1.5 font-bold text-rose-200"
+          >
+            OK
+          </button>
         </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.tsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
+      )}
 
-      <div className="ticks"></div>
+      {activeTab === 'quest' && (
+        <QuestArena
+          profile={profile}
+          onToggleMode={(mode) => void updateProfile({ current_mode: mode })}
+          onOpenLogger={() => setLoggerOpen(true)}
+          isAttacking={isAttacking}
+        />
+      )}
 
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
+      {activeTab === 'gear' && (
+        <GearScreen profile={profile} updateProfile={updateProfile}/>
+      )}
 
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      {activeTab === 'rivals' && (
+        <RivalsScreen profile={profile}/>
+      )}
+
+      <WorkoutLoggerModal
+        isOpen={loggerOpen}
+        onClose={() => setLoggerOpen(false)}
+        onSubmit={handleLogWorkout}
+        loading={logging}
+        outcome={lastOutcome}
+        onClearOutcome={clearOutcome}
+      />
+
+      <BottomTabBar
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        onOpenLogger={() => setLoggerOpen(true)}
+      />
+    </div>
+  );
 }
 
-export default App
+export default App;
