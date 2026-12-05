@@ -1,5 +1,6 @@
 import React from 'react';
-import { Swords, Shield, Users, Plus } from 'lucide-react';
+import { Users, Plus } from 'lucide-react';
+import { PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 
 export type AppTab = 'quest' | 'gear' | 'rivals';
 
@@ -16,51 +17,51 @@ export const BottomTabBar: React.FC<BottomTabBarProps> = ({
 }) => {
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-40 border-t border-white/10 bg-slate-950/95 px-6 pt-2 backdrop-blur-md"
+      className="rpg-window-steel fixed bottom-0 left-0 right-0 z-40 border-x-0 border-b-0 px-6 pt-2"
       style={{ paddingBottom: 'calc(0.5rem + env(safe-area-inset-bottom))' }}
     >
       <div className="mx-auto flex max-w-md items-center justify-between">
         <button
           type="button"
           onClick={() => onSelectTab('quest')}
-          className={`flex flex-col items-center gap-1 py-1 text-xs font-bold transition ${
-            activeTab === 'quest' ? 'text-amber-400' : 'text-slate-400'
+          className={`flex flex-col items-center gap-1.5 py-1 transition ${
+            activeTab === 'quest' ? 'text-amber-300' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Swords className="h-5 w-5" />
-          <span>Quest</span>
+          <PixelSwordIcon className="h-5 w-5" />
+          <span className="font-pixel-title text-[9px]">QUEST</span>
         </button>
 
-        {/* Center Raised Quick-Log Button */}
+        {/* Center Raised 16-Bit Quick-Log Button */}
         <button
           type="button"
           onClick={onOpenLogger}
           aria-label="Log workout"
-          className="-mt-6 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-tr from-amber-500 to-orange-400 text-slate-950 shadow-lg shadow-amber-500/30 ring-4 ring-slate-950 active:scale-95"
+          className="rpg-btn-gold -mt-7 flex h-14 w-14 items-center justify-center p-0"
         >
-          <Plus className="h-7 w-7 stroke-[2.75]" />
+          <Plus className="h-7 w-7 stroke-[3]" />
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab('gear')}
-          className={`flex flex-col items-center gap-1 py-1 text-xs font-bold transition ${
-            activeTab === 'gear' ? 'text-amber-400' : 'text-slate-400'
+          className={`flex flex-col items-center gap-1.5 py-1 transition ${
+            activeTab === 'gear' ? 'text-amber-300' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          <Shield className="h-5 w-5" />
-          <span>Gear</span>
+          <PixelShieldIcon className="h-5 w-5" />
+          <span className="font-pixel-title text-[9px]">GEAR</span>
         </button>
 
         <button
           type="button"
           onClick={() => onSelectTab('rivals')}
-          className={`flex flex-col items-center gap-1 py-1 text-xs font-bold transition ${
-            activeTab === 'rivals' ? 'text-amber-400' : 'text-slate-400'
+          className={`flex flex-col items-center gap-1.5 py-1 transition ${
+            activeTab === 'rivals' ? 'text-amber-300' : 'text-slate-400 hover:text-slate-200'
           }`}
         >
           <Users className="h-5 w-5" />
-          <span>Rivals</span>
+          <span className="font-pixel-title text-[9px]">RIVALS</span>
         </button>
       </div>
     </nav>

@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { X, Swords, Trophy, Sparkles, Compass } from 'lucide-react';
+import { X, Trophy, Sparkles, Compass } from 'lucide-react';
 import type { ExerciseCategory } from '../db/fitquestDb';
 import type { CombatOutcome, LogWorkoutParams } from '../hooks/useWorkoutLogger';
+import { PixelSwordIcon } from './PixelArt';
 
 interface WorkoutLoggerModalProps {
   isOpen: boolean;
@@ -22,28 +23,28 @@ const CATEGORIES: {
   {
     id: 'upper',
     label: 'Upper Body',
-    statTag: '+Attack',
+    statTag: '+ATK',
     placeholder: 'e.g., Bench Press, Pull-Ups',
     presets: ['Bench Press', 'Overhead Press', 'Barbell Row', 'Push-Ups'],
   },
   {
     id: 'lower',
     label: 'Lower Body',
-    statTag: '+Speed',
+    statTag: '+SPD',
     placeholder: 'e.g., Back Squat, Lunges',
     presets: ['Back Squat', 'Romanian Deadlift', 'Walking Lunges', 'Box Jumps'],
   },
   {
     id: 'cardio',
     label: 'Cardio',
-    statTag: '+Stamina',
+    statTag: '+STA',
     placeholder: 'e.g., Outdoor Run, Swim',
     presets: ['Outdoor Run', 'Cycling', 'Swimming', 'Rowing'],
   },
   {
     id: 'full_body',
     label: 'Full Body',
-    statTag: '+Defense',
+    statTag: '+DEF',
     placeholder: 'e.g., Deadlift, Kettlebell Swings',
     presets: ['Deadlift', 'Kettlebell Swings', 'Thrusters', 'Farmers Carry'],
   },
@@ -102,115 +103,117 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/80 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/85">
       <div
-        className="w-full max-w-md rounded-t-3xl border-t border-white/15 bg-slate-900 px-5 pt-5 text-slate-100 shadow-2xl"
+        className="rpg-window w-full max-w-md border-b-0 px-5 pt-5 text-slate-100"
         style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
       >
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-extrabold tracking-tight">
-            {outcome ? 'Combat Report' : 'Log Exercise'}
+          <h2 className="font-pixel-title text-xs text-amber-300">
+            {outcome ? 'COMBAT SCROLL' : 'LOG EXERCISE'}
           </h2>
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-full bg-slate-800 p-2 text-slate-400 hover:text-white"
+            className="rpg-window-steel p-1.5 text-slate-300 hover:text-white"
             aria-label="Close modal"
           >
-            <X className="h-5 w-5" />
+            <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Combat Outcome Screen */}
+        {/* Combat Outcome Parchment Scroll */}
         {outcome ? (
-          <div className="space-y-4 py-2">
-            {outcome.isCritical && (
-              <div className="flex items-center justify-center gap-2 rounded-xl bg-amber-500/20 py-2 text-xs font-extrabold uppercase tracking-wider text-amber-300 ring-1 ring-amber-400/40">
-                <Sparkles className="h-4 w-4" />
-                Personal Effort PR! Critical Hit (1.5x)
-              </div>
-            )}
+          <div className="space-y-4 py-1">
+            <div className="rpg-parchment space-y-3 p-4">
+              {outcome.isCritical && (
+                <div className="flex items-center justify-center gap-2 border-2 border-amber-700 bg-amber-300/60 px-2.5 py-1.5 font-pixel-title text-[9px] text-amber-950">
+                  <Sparkles className="h-4 w-4 shrink-0" />
+                  <span>CRITICAL HIT! PR EFFORT (1.5X)</span>
+                </div>
+              )}
 
-            <div className="grid grid-cols-2 gap-3 text-center">
-              <div className="rounded-2xl bg-slate-950 p-4">
-                <div className="text-xs text-slate-400">Damage Dealt</div>
-                <div className="mt-1 text-2xl font-black text-rose-400">
-                  {outcome.damageDealt > 0 ? `-${outcome.damageDealt} HP` : 'Training'}
+              <div className="grid grid-cols-2 gap-3 text-center">
+                <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] p-3">
+                  <div className="font-pixel-title text-[8px] text-[#5c3612]">DAMAGE</div>
+                  <div className="mt-1.5 font-pixel-title text-sm text-red-800">
+                    {outcome.damageDealt > 0 ? `-${outcome.damageDealt}` : 'DOJO'}
+                  </div>
+                </div>
+                <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] p-3">
+                  <div className="font-pixel-title text-[8px] text-[#5c3612]">EXP GAINED</div>
+                  <div className="mt-1.5 font-pixel-title text-sm text-emerald-900">
+                    +{outcome.xpEarned}
+                  </div>
                 </div>
               </div>
-              <div className="rounded-2xl bg-slate-950 p-4">
-                <div className="text-xs text-slate-400">Total XP Gained</div>
-                <div className="mt-1 text-2xl font-black text-emerald-400">
-                  +{outcome.xpEarned} XP
+
+              {outcome.biomeUnlocked && (
+                <div className="flex items-center gap-3 border-2 border-emerald-800 bg-emerald-900/15 p-3">
+                  <Compass className="h-6 w-6 shrink-0 text-emerald-900" />
+                  <div>
+                    <div className="font-pixel-title text-[8px] text-emerald-900">
+                      NEW REALM DISCOVERED
+                    </div>
+                    <div className="mt-0.5 text-lg font-bold text-[#2a1a0e]">
+                      {outcome.biomeUnlocked}
+                    </div>
+                  </div>
                 </div>
-              </div>
+              )}
+
+              {outcome.enemyDefeated && (
+                <div className="border-2 border-amber-800 bg-amber-900/15 p-3">
+                  <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-950">
+                    <Trophy className="h-4 w-4 shrink-0 text-amber-800" />
+                    <span>{outcome.defeatedEnemyName} VANQUISHED!</span>
+                  </div>
+                  {outcome.lootDropped && (
+                    <div className="mt-2 border-2 border-[#7c4d1e] bg-[#2a1a0e] p-2.5 text-base text-amber-100">
+                      <span className="font-pixel-title text-[9px] text-amber-300">
+                        [{outcome.lootDropped.rarity}]
+                      </span>{' '}
+                      <span className="font-bold text-white">
+                        {outcome.lootDropped.item_name}
+                      </span>{' '}
+                      <span className="text-emerald-300">
+                        (+{outcome.lootDropped.bonus_value}{' '}
+                        {outcome.lootDropped.bonus_stat.toUpperCase()})
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
-
-            {outcome.biomeUnlocked && (
-              <div className="flex items-center gap-3 rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-                <Compass className="h-6 w-6 shrink-0 text-emerald-400" />
-                <div>
-                  <div className="text-xs font-bold uppercase text-emerald-300">
-                    New Region Reached!
-                  </div>
-                  <div className="text-sm font-extrabold text-white">
-                    {outcome.biomeUnlocked}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {outcome.enemyDefeated && (
-              <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-                <div className="flex items-center gap-2 text-sm font-extrabold text-amber-300">
-                  <Trophy className="h-5 w-5" />
-                  Defeated {outcome.defeatedEnemyName}!
-                </div>
-                {outcome.lootDropped && (
-                  <div className="mt-2 rounded-xl bg-slate-950/90 p-3 text-xs">
-                    <span className="font-bold text-purple-400">
-                      [{outcome.lootDropped.rarity}]
-                    </span>{' '}
-                    <span className="font-extrabold text-white">
-                      {outcome.lootDropped.item_name}
-                    </span>{' '}
-                    <span className="text-emerald-400">
-                      (+{outcome.lootDropped.bonus_value}{' '}
-                      {outcome.lootDropped.bonus_stat.toUpperCase()})
-                    </span>
-                  </div>
-                )}
-              </div>
-            )}
 
             <button
               type="button"
               onClick={handleClose}
-              className="w-full rounded-2xl bg-emerald-500 py-3.5 text-sm font-extrabold text-slate-950"
+              className="rpg-btn-gold w-full py-3.5"
             >
-              Continue Quest
+              CONTINUE QUEST
             </button>
           </div>
         ) : (
           /* Exercise Input Form */
           <form onSubmit={handleFormSubmit} className="space-y-4">
-            {/* Category Pills */}
+            {/* Category Selector Tabs */}
             <div className="flex gap-2 overflow-x-auto pb-1">
               {CATEGORIES.map((cat) => (
                 <button
                   key={cat.id}
                   type="button"
                   onClick={() => handleCategoryChange(cat.id)}
-                  className={`shrink-0 rounded-xl px-3 py-2 text-left transition ${
+                  className={`shrink-0 border-2 px-3 py-2 text-left transition ${
                     category === cat.id
-                      ? 'bg-amber-500 text-slate-950'
-                      : 'bg-slate-800 text-slate-300'
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-600 bg-slate-950 text-slate-300'
                   }`}
                 >
-                  <div className="text-xs font-extrabold">{cat.label}</div>
+                  <div className="text-base font-bold leading-none">{cat.label}</div>
                   <div
-                    className={`text-[10px] font-bold ${
-                      category === cat.id ? 'text-slate-900' : 'text-amber-400'
+                    className={`mt-1 font-pixel-title text-[8px] ${
+                      category === cat.id ? 'text-slate-950' : 'text-amber-300'
                     }`}
                   >
                     {cat.statTag}
@@ -226,10 +229,10 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                   key={preset}
                   type="button"
                   onClick={() => setExerciseName(preset)}
-                  className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
+                  className={`border px-2.5 py-0.5 text-base font-bold ${
                     exerciseName === preset
-                      ? 'bg-sky-500/20 text-sky-300 ring-1 ring-sky-400'
-                      : 'bg-slate-800/80 text-slate-400'
+                      ? 'border-sky-300 bg-sky-900/70 text-sky-200'
+                      : 'border-slate-700 bg-slate-950 text-slate-400'
                   }`}
                 >
                   {preset}
@@ -238,8 +241,8 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-400">
-                Exercise Name
+              <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                TECHNIQUE / EXERCISE
               </label>
               <input
                 type="text"
@@ -247,14 +250,14 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                 value={exerciseName}
                 onChange={(e) => setExerciseName(e.target.value)}
                 placeholder={activeCategory.placeholder}
-                className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-400">
-                  {isCardio ? 'Intensity (1-10)' : 'Weight (lbs/kg)'}
+                <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                  {isCardio ? 'INTENSITY (1-10)' : 'WEIGHT (LBS/KG)'}
                 </label>
                 <input
                   type="number"
@@ -263,12 +266,12 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                   required
                   value={weightOrIntensity}
                   onChange={(e) => setWeightOrIntensity(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                  className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>
               <div>
-                <label className="mb-1 block text-xs font-bold text-slate-400">
-                  {isCardio ? 'Duration (mins)' : 'Total Reps'}
+                <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                  {isCardio ? 'MINUTES' : 'TOTAL REPS'}
                 </label>
                 <input
                   type="number"
@@ -277,14 +280,14 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                   required
                   value={repsOrMinutes}
                   onChange={(e) => setRepsOrMinutes(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                  className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-bold text-slate-400">
-                Distance Covered (km — optional, advances world map)
+              <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                DISTANCE (KM - OPTIONAL)
               </label>
               <input
                 type="number"
@@ -293,17 +296,17 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                 value={distanceKm}
                 onChange={(e) => setDistanceKm(e.target.value)}
                 placeholder="0.00"
-                className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={loading}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl bg-amber-500 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 disabled:opacity-50"
+              className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-3.5 disabled:opacity-50"
             >
-              <Swords className="h-4 w-4" />
-              {loading ? 'Calculating Strike...' : 'Complete Set & Deal Damage'}
+              <PixelSwordIcon className="h-4 w-4" />
+              <span>{loading ? 'STRIKING...' : 'EXECUTE STRIKE'}</span>
             </button>
           </form>
         )}

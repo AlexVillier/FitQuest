@@ -1,111 +1,276 @@
+@import "tailwindcss";
+
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  /* High-Fantasy 16-Bit Color Palette */
+  --fq-bg-abyss: #0c0a18;
+  --fq-window-top: #1a235a;
+  --fq-window-bottom: #0c102e;
+  --fq-border-gold: #f6c453;
+  --fq-border-gold-dark: #9a6518;
+  --fq-border-silver: #d4dce8;
+  --fq-parchment: #f4e4c1;
+  --fq-parchment-ink: #2a1a0e;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
-
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --fq-hp-green: #38d973;
+  --fq-hp-amber: #f59e0b;
+  --fq-hp-red: #ef3e4a;
+  --fq-xp-cyan: #38bdf8;
+  --fq-mana-purple: #b565f7;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
-  }
-}
-
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
-  box-sizing: border-box;
-}
-
+/* Base Pixel Rendering & Typography */
+html,
 body {
-  margin: 0;
+  background-color: var(--fq-bg-abyss);
+  color: #f8fafc;
+  font-family: 'VT323', monospace;
+  font-size: 19px;
+  line-height: 1.25;
+  image-rendering: pixelated;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+.font-pixel-title {
+  font-family: 'Press Start 2P', monospace;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  text-shadow: 2px 2px 0px #06040e;
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
+.font-pixel-body {
+  font-family: 'VT323', monospace;
+  letter-spacing: 0.02em;
+}
+
+/* Pixel Sprites & Icons */
+.pixel-sprite {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Classic 90s JRPG Double-Beveled Dialog Box */
+.rpg-window {
+  background: linear-gradient(180deg, var(--fq-window-top) 0%, var(--fq-window-bottom) 100%);
+  border: 3px solid var(--fq-border-gold);
+  box-shadow:
+    inset 0 0 0 2px #090c22,
+    inset 0 0 0 4px var(--fq-border-gold-dark),
+    0 4px 0 0 #05040a;
+  border-radius: 2px;
+}
+
+/* Silver/Steel Variant for Secondary Cards & Inventory Slots */
+.rpg-window-steel {
+  background: linear-gradient(180deg, #1f2438 0%, #111422 100%);
+  border: 3px solid var(--fq-border-silver);
+  box-shadow:
+    inset 0 0 0 2px #0b0d17,
+    inset 0 0 0 4px #5b667d,
+    0 4px 0 0 #05040a;
+  border-radius: 2px;
+}
+
+/* Aged Parchment Scroll Panel for Combat Reports & Quest Logs */
+.rpg-parchment {
+  background-color: var(--fq-parchment);
+  background-image: radial-gradient(rgba(139, 94, 43, 0.14) 1px, transparent 0);
+  background-size: 8px 8px;
+  color: var(--fq-parchment-ink);
+  border: 3px solid #7c4d1e;
+  box-shadow:
+    inset 0 0 0 2px #e6cfa1,
+    0 4px 0 0 #05040a;
+  border-radius: 2px;
+}
+
+/* Tactile 16-Bit Action Button with Press Depth */
+.rpg-btn-gold {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.72rem;
+  color: #1f1204;
+  background: linear-gradient(180deg, #ffe07d 0%, #f6b93b 55%, #d98a1c 100%);
+  border: 3px solid #fff3c4;
+  box-shadow:
+    0 4px 0 0 #7a4608,
+    0 6px 0 0 #05040a;
+  border-radius: 2px;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  transition: transform 60ms steps(2), box-shadow 60ms steps(2);
+}
+
+.rpg-btn-gold:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 0 #7a4608,
+    0 2px 0 0 #05040a;
+}
+
+.rpg-btn-crimson {
+  font-family: 'Press Start 2P', monospace;
+  font-size: 0.72rem;
+  color: #fff5f5;
+  background: linear-gradient(180deg, #ff6b6b 0%, #dc2626 60%, #991b1b 100%);
+  border: 3px solid #fecaca;
+  box-shadow:
+    0 4px 0 0 #5c0c0c,
+    0 6px 0 0 #05040a;
+  border-radius: 2px;
+  text-shadow: 2px 2px 0 #450a0a;
+  transition: transform 60ms steps(2), box-shadow 60ms steps(2);
+}
+
+.rpg-btn-crimson:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 1px 0 0 #5c0c0c,
+    0 2px 0 0 #05040a;
+}
+
+/* Segmented 16-Bit HP & XP Bar Frame */
+.rpg-bar-track {
+  position: relative;
+  height: 16px;
+  background-color: #090812;
+  border: 2px solid #e2e8f0;
+  box-shadow: inset 0 2px 0 0 #000000;
+  overflow: hidden;
+}
+
+.rpg-bar-fill-hp {
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--fq-hp-green) 0px,
+    var(--fq-hp-green) 8px,
+    #24b359 8px,
+    #24b359 10px
+  );
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35);
+  transition: width 300ms steps(12);
+}
+
+.rpg-bar-fill-boss {
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    #ef4444 0px,
+    #ef4444 8px,
+    #b91c1c 8px,
+    #b91c1c 10px
+  );
+  box-shadow: inset 0 2px 0 rgba(255, 200, 200, 0.35);
+  transition: width 300ms steps(12);
+}
+
+.rpg-bar-fill-xp {
+  height: 100%;
+  background: repeating-linear-gradient(
+    90deg,
+    var(--fq-xp-cyan) 0px,
+    var(--fq-xp-cyan) 8px,
+    #0284c7 8px,
+    #0284c7 10px
+  );
+  box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.4);
+  transition: width 300ms steps(12);
+}
+
+/* Stepped Retro Animations (Idle Bob, Hit Shake, Floating Damage) */
+@keyframes pixel-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
   }
 }
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
+
+@keyframes pixel-hit-shake {
+  0%, 100% { transform: translateX(0); filter: brightness(1); }
+  20% { transform: translateX(-6px); filter: brightness(2.4) saturate(0); }
+  40% { transform: translateX(6px); filter: brightness(1.8); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes damage-float {
+  0% {
+    opacity: 1;
+    transform: translateY(0px) scale(1);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-24px) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-34px) scale(0.95);
   }
 }
-p {
-  margin: 0;
+
+.animate-pixel-bob {
+  animation: pixel-bob 1.2s steps(2) infinite;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+.animate-pixel-hit {
+  animation: pixel-hit-shake 0.35s steps(4);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+.animate-damage-float {
+  animation: damage-float 0.9s steps(8) forwards;
+}
+
+/* Optional Subtle CRT Scanline Overlay for Arena Backgrounds */
+.crt-scanlines {
+  background-image: linear-gradient(
+    rgba(18, 16, 16, 0) 50%,
+    rgba(0, 0, 0, 0.28) 50%
+  );
+  background-size: 100% 4px;
+}
+
+/* Pixelated Biome Backdrop Patterns */
+.biome-meadow {
+  background-color: #102a1c;
+  background-image:
+    radial-gradient(#245938 2px, transparent 2px),
+    radial-gradient(#173d26 2px, #102a1c 2px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+.biome-woods {
+  background-color: #0d1f24;
+  background-image:
+    radial-gradient(#1b434d 2px, transparent 2px),
+    radial-gradient(#122e36 2px, #0d1f24 2px);
+  background-size: 24px 24px;
+  background-position: 0 0, 12px 12px;
+}
+
+.biome-mountains {
+  background-color: #191c33;
+  background-image:
+    linear-gradient(135deg, #262b4d 25%, transparent 25%),
+    linear-gradient(225deg, #262b4d 25%, transparent 25%);
+  background-size: 24px 24px;
+}
+
+.biome-wastes {
+  background-color: #291118;
+  background-image:
+    radial-gradient(#591c28 2px, transparent 2px),
+    radial-gradient(#3d141d 2px, #291118 2px);
+  background-size: 20px 20px;
+  background-position: 0 0, 10px 10px;
+}
+
+.biome-citadel {
+  background-color: #1b1033;
+  background-image:
+    radial-gradient(#f6c453 1px, transparent 1px),
+    radial-gradient(#4c2889 2px, #1b1033 2px);
+  background-size: 32px 32px;
+  background-position: 4px 4px, 16px 16px;
 }

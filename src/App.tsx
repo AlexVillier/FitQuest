@@ -46,8 +46,8 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-slate-950 text-sm font-bold text-amber-400">
-        Loading FitQuest...
+      <div className="flex min-h-screen items-center justify-center bg-[#0c0a18] font-pixel-title text-xs text-amber-300">
+        LOADING FITQUEST...
       </div>
     );
   }
@@ -64,7 +64,7 @@ export function App() {
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       {counterAttackAlert?.triggered && (
-        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rounded-2xl border border-rose-500/40 bg-rose-950/80 px-4 py-3 text-xs text-rose-100">
+        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rpg-window mx-4 mt-3 flex items-center justify-between gap-3 p-3.5 px-4 py-3 text-xs text-rose-100">
           <div>
             <div className="font-extrabold text-rose-300">
               {profile.enemy_name} Counter-Attacked! ({counterAttackAlert.missedWindows}d idle)
@@ -77,7 +77,7 @@ export function App() {
           <button
             type="button"
             onClick={dismissCounterAttackAlert}
-            className="shrink-0 rounded-xl bg-rose-500/20 px-2.5 py-1.5 font-bold text-rose-200"
+            className="shrink-0 rpg-btn-crimson px-3 py-1.5 text-[9px] font-bold text-rose-200"
           >
             OK
           </button>

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Trophy, Users, PlusCircle, Flame } from 'lucide-react';
+import { Trophy, Users, PlusSquare, Flame } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { PlayerProfile } from '../db/fitquestDb';
 
@@ -94,12 +94,12 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
       .single();
 
     if (lookupError || !rivalProfile) {
-      setStatusMsg('Could not find a player with that username.');
+      setStatusMsg('No adventurer found with that username.');
       return;
     }
 
     if (rivalProfile.id === profile.id) {
-      setStatusMsg('Pick a friend username rather than your own.');
+      setStatusMsg('Choose a fellow adventurer rather than yourself.');
       return;
     }
 
@@ -121,7 +121,7 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
     }
 
     setRivalUsername('');
-    setStatusMsg(`Challenge started against ${rivalProfile.username}!`);
+    setStatusMsg(`Quest race issued to ${rivalProfile.username}!`);
     await loadChallenges();
   };
 
@@ -156,24 +156,21 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
 
   return (
     <div className="min-h-full space-y-5 px-4 pb-28 pt-4 text-slate-100">
-      <div className="flex items-center justify-between">
+      <div className="rpg-window flex items-center justify-between p-4">
         <div>
-          <h2 className="text-lg font-extrabold tracking-tight">Weekly Friend Races</h2>
-          <p className="text-xs text-slate-400">
-            First to 100% of their personal goal wins extra rewards
+          <h2 className="font-pixel-title text-xs text-amber-300">GUILD RIVALS</h2>
+          <p className="mt-1 text-base text-slate-300">
+            First to 100% of their weekly goal claims the chest
           </p>
         </div>
-        <Users className="h-5 w-5 text-amber-400" />
+        <Users className="h-6 w-6 text-amber-300" />
       </div>
 
       {/* Create New Weekly Challenge */}
-      <form
-        onSubmit={handleCreateChallenge}
-        className="space-y-3 rounded-2xl border border-white/10 bg-slate-900/80 p-4"
-      >
-        <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wider text-amber-300">
-          <PlusCircle className="h-4 w-4" />
-          Start 1v1 Goal Race
+      <form onSubmit={handleCreateChallenge} className="rpg-window-steel space-y-3 p-4">
+        <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
+          <PlusSquare className="h-4 w-4" />
+          <span>ISSUE 1V1 WEEKLY DUEL</span>
         </div>
 
         <input
@@ -182,13 +179,13 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
           value={rivalUsername}
           onChange={(e) => setRivalUsername(e.target.value)}
           placeholder="Friend's exact username"
-          className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white focus:border-amber-500 focus:outline-none"
+          className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
         />
 
         <div className="grid grid-cols-2 gap-2.5">
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-400">
-              Your Goal Target
+            <label className="mb-1 block font-pixel-title text-[8px] text-slate-300">
+              YOUR TARGET
             </label>
             <input
               type="number"
@@ -196,12 +193,12 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
               step="any"
               value={myTarget}
               onChange={(e) => setMyTarget(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+              className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white"
             />
           </div>
           <div>
-            <label className="mb-1 block text-[11px] font-bold text-slate-400">
-              Friend&apos;s Goal Target
+            <label className="mb-1 block font-pixel-title text-[8px] text-slate-300">
+              RIVAL TARGET
             </label>
             <input
               type="number"
@@ -209,27 +206,26 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
               step="any"
               value={rivalTarget}
               onChange={(e) => setRivalTarget(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white"
+              className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white"
             />
           </div>
         </div>
 
-        {statusMsg && <p className="text-xs font-semibold text-sky-300">{statusMsg}</p>}
+        {statusMsg && <p className="text-base font-bold text-sky-300">{statusMsg}</p>}
 
-        <button
-          type="submit"
-          className="w-full rounded-xl bg-amber-500 py-2.5 text-xs font-extrabold text-slate-950"
-        >
-          Launch Weekly Race
+        <button type="submit" className="rpg-btn-gold w-full py-3">
+          START WEEKLY RACE
         </button>
       </form>
 
       {/* Active & Recent Challenges */}
       {loading ? (
-        <p className="text-center text-xs text-slate-400">Loading challenges...</p>
+        <p className="text-center font-pixel-title text-[10px] text-slate-400">
+          CONSULTING SCROLLS...
+        </p>
       ) : challenges.length === 0 ? (
-        <div className="rounded-2xl border border-white/10 bg-slate-900/50 p-6 text-center text-xs text-slate-400">
-          No weekly challenges yet. Challenge a friend above to start a race.
+        <div className="rpg-window-steel p-6 text-center text-lg text-slate-300">
+          No active duels. Challenge a friend above to begin a weekly race.
         </div>
       ) : (
         <div className="space-y-3">
@@ -246,53 +242,50 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
             const myPct = isP1 ? p1Pct : p2Pct;
 
             return (
-              <div
-                key={c.id}
-                className="space-y-3 rounded-2xl border border-white/10 bg-slate-900/80 p-4"
-              >
+              <div key={c.id} className="rpg-window-steel space-y-3 p-4">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-400">
-                    Week of {c.week_start}
+                  <span className="font-pixel-title text-[8px] text-slate-400">
+                    WEEK OF {c.week_start}
                   </span>
                   <span
-                    className={`flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                    className={`flex items-center gap-1 border px-2 py-0.5 font-pixel-title text-[8px] ${
                       c.status === 'completed'
-                        ? 'bg-emerald-500/20 text-emerald-300'
-                        : 'bg-amber-500/20 text-amber-300'
+                        ? 'border-emerald-400 bg-emerald-950 text-emerald-300'
+                        : 'border-amber-400 bg-amber-950 text-amber-300'
                     }`}
                   >
                     <Trophy className="h-3 w-3" />
-                    {c.status === 'completed' ? 'Completed' : 'In Progress'}
+                    <span>{c.status === 'completed' ? 'VICTORY' : 'ACTIVE'}</span>
                   </span>
                 </div>
 
-                {/* Player 1 Bar */}
+                {/* Player 1 Segmented Bar */}
                 <div className="space-y-1">
-                  <div className="flex justify-between text-xs font-bold">
-                    <span className="text-white">{c.p1_name}</span>
-                    <span className="text-emerald-400">
+                  <div className="flex justify-between">
+                    <span className="text-lg font-bold text-white">{c.p1_name}</span>
+                    <span className="font-pixel-title text-[9px] text-emerald-300">
                       {c.p1_current_progress}/{c.p1_goal_target} ({p1Pct}%)
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-950">
+                  <div className="rpg-bar-track">
                     <div
-                      className="h-full rounded-full bg-emerald-500 transition-all duration-300"
+                      className="rpg-bar-fill-hp"
                       style={{ width: `${p1Pct}%` }}
                     />
                   </div>
                 </div>
 
-                {/* Player 2 Bar */}
+                {/* Player 2 Segmented Bar */}
                 <div className="space-y-1">
-                  <div className="flex justify-between text-xs font-bold">
-                    <span className="text-white">{c.p2_name}</span>
-                    <span className="text-sky-400">
+                  <div className="flex justify-between">
+                    <span className="text-lg font-bold text-white">{c.p2_name}</span>
+                    <span className="font-pixel-title text-[9px] text-sky-300">
                       {c.p2_current_progress}/{c.p2_goal_target} ({p2Pct}%)
                     </span>
                   </div>
-                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-950">
+                  <div className="rpg-bar-track">
                     <div
-                      className="h-full rounded-full bg-sky-500 transition-all duration-300"
+                      className="rpg-bar-fill-xp"
                       style={{ width: `${p2Pct}%` }}
                     />
                   </div>
@@ -302,10 +295,10 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
                   <button
                     type="button"
                     onClick={() => void handleAdvanceProgress(c)}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-800 py-2 text-xs font-extrabold text-amber-300 hover:bg-slate-700"
+                    className="rpg-btn-gold flex w-full items-center justify-center gap-1.5 py-2.5 text-[10px]"
                   >
                     <Flame className="h-3.5 w-3.5" />
-                    +1 Goal Progress
+                    <span>+1 GOAL PROGRESS</span>
                   </button>
                 )}
               </div>

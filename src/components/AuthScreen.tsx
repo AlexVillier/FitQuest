@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { Swords, Mail, Lock, User, Target } from 'lucide-react';
+import { Mail, Lock, User, Target } from 'lucide-react';
 import type { FitnessGoal } from '../db/fitquestDb';
+import { PixelSwordIcon } from './PixelArt';
 
 interface AuthScreenProps {
   onSignIn: (email: string, password: string) => Promise<void>;
@@ -49,47 +50,47 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
           fitnessGoal,
         });
         setInfoMessage(
-          'Account created! If email confirmation is enabled in Supabase, check your inbox to sign in.'
+          'Hero registered! If email confirmation is active in Supabase, check your inbox to enter the realm.'
         );
       }
     } catch {
-      // Error state is surfaced via the error prop
+      // Surfaced via error prop
     }
   };
 
   return (
     <div
-      className="mx-auto flex min-h-screen max-w-md flex-col justify-center bg-slate-950 px-5 text-slate-100"
+      className="biome-citadel crt-scanlines mx-auto flex min-h-screen max-w-md flex-col justify-center px-5 text-slate-100"
       style={{
         paddingTop: 'calc(1.5rem + env(safe-area-inset-top))',
         paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))',
       }}
     >
       <div className="mb-6 text-center">
-        <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-500/15 ring-1 ring-amber-400/40">
-          <Swords className="h-7 w-7 text-amber-400" />
+        <div className="rpg-window mx-auto mb-3 flex h-16 w-16 items-center justify-center">
+          <PixelSwordIcon className="h-9 w-9 animate-pixel-bob" />
         </div>
-        <h1 className="text-2xl font-black tracking-tight text-white">FitQuest</h1>
-        <p className="mt-1 text-xs text-slate-400">
+        <h1 className="font-pixel-title text-lg text-amber-300">FITQUEST</h1>
+        <p className="mt-2 text-lg text-slate-200">
           Turn every workout into XP, boss damage, and loot
         </p>
       </div>
 
       {/* Sign In / Sign Up Switch */}
-      <div className="mb-5 grid grid-cols-2 rounded-2xl bg-slate-900 p-1 ring-1 ring-white/10">
+      <div className="rpg-window-steel mb-5 grid grid-cols-2 gap-1 p-1">
         <button
           type="button"
           onClick={() => {
             setMode('signin');
             setInfoMessage(null);
           }}
-          className={`rounded-xl py-2.5 text-xs font-extrabold transition ${
+          className={`py-2.5 font-pixel-title text-[10px] transition ${
             mode === 'signin'
-              ? 'bg-amber-500 text-slate-950'
+              ? 'border-2 border-amber-200 bg-amber-500 text-slate-950'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          Sign In
+          CONTINUE
         </button>
         <button
           type="button"
@@ -97,40 +98,37 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             setMode('signup');
             setInfoMessage(null);
           }}
-          className={`rounded-xl py-2.5 text-xs font-extrabold transition ${
+          className={`py-2.5 font-pixel-title text-[10px] transition ${
             mode === 'signup'
-              ? 'bg-amber-500 text-slate-950'
+              ? 'border-2 border-amber-200 bg-amber-500 text-slate-950'
               : 'text-slate-400 hover:text-slate-200'
           }`}
         >
-          Create Account
+          NEW HERO
         </button>
       </div>
 
-      <form
-        onSubmit={handleSubmit}
-        className="space-y-4 rounded-3xl border border-white/10 bg-slate-900/80 p-5 shadow-xl"
-      >
+      <form onSubmit={handleSubmit} className="rpg-window space-y-4 p-5">
         {mode === 'signup' && (
           <>
             <div>
-              <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-300">
-                <User className="h-3.5 w-3.5 text-amber-400" />
-                Adventurer Username
+              <label className="mb-1 flex items-center gap-1.5 font-pixel-title text-[9px] text-amber-200">
+                <User className="h-3.5 w-3.5 text-amber-300" />
+                <span>HERO NAME</span>
               </label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 placeholder="e.g., iron_runner"
-                className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+                className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-bold text-slate-300">
-                <Target className="h-3.5 w-3.5 text-amber-400" />
-                Primary Fitness Goal
+              <label className="mb-1.5 flex items-center gap-1.5 font-pixel-title text-[9px] text-amber-200">
+                <Target className="h-3.5 w-3.5 text-amber-300" />
+                <span>CHOOSE YOUR CLASS GOAL</span>
               </label>
               <div className="grid grid-cols-1 gap-2">
                 {GOAL_OPTIONS.map((opt) => (
@@ -138,14 +136,16 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
                     key={opt.value}
                     type="button"
                     onClick={() => setFitnessGoal(opt.value)}
-                    className={`rounded-xl border px-3 py-2 text-left transition ${
+                    className={`border-2 px-3 py-2 text-left transition ${
                       fitnessGoal === opt.value
-                        ? 'border-amber-400 bg-amber-500/15 text-white'
-                        : 'border-white/10 bg-slate-950/70 text-slate-400'
+                        ? 'border-amber-300 bg-amber-500/20 text-white'
+                        : 'border-slate-600 bg-slate-950/90 text-slate-400'
                     }`}
                   >
-                    <div className="text-xs font-extrabold">{opt.label}</div>
-                    <div className="text-[11px] text-slate-400">{opt.desc}</div>
+                    <div className="font-pixel-title text-[9px] text-amber-200">
+                      {opt.label}
+                    </div>
+                    <div className="mt-0.5 text-base text-slate-300">{opt.desc}</div>
                   </button>
                 ))}
               </div>
@@ -154,9 +154,9 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         )}
 
         <div>
-          <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-300">
-            <Mail className="h-3.5 w-3.5 text-amber-400" />
-            Email
+          <label className="mb-1 flex items-center gap-1.5 font-pixel-title text-[9px] text-amber-200">
+            <Mail className="h-3.5 w-3.5 text-amber-300" />
+            <span>GUILD EMAIL</span>
           </label>
           <input
             type="email"
@@ -164,14 +164,14 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="you@example.com"
-            className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+            className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
           />
         </div>
 
         <div>
-          <label className="mb-1 flex items-center gap-1.5 text-xs font-bold text-slate-300">
-            <Lock className="h-3.5 w-3.5 text-amber-400" />
-            Password
+          <label className="mb-1 flex items-center gap-1.5 font-pixel-title text-[9px] text-amber-200">
+            <Lock className="h-3.5 w-3.5 text-amber-300" />
+            <span>SECRET PASSCODE</span>
           </label>
           <input
             type="password"
@@ -180,18 +180,18 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="At least 6 characters"
-            className="w-full rounded-xl border border-white/10 bg-slate-950 px-3.5 py-2.5 text-sm text-white focus:border-amber-500 focus:outline-none"
+            className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
           />
         </div>
 
         {error && (
-          <div className="rounded-xl border border-rose-500/40 bg-rose-950/50 px-3 py-2 text-xs font-semibold text-rose-300">
+          <div className="border-2 border-rose-500 bg-rose-950 px-3 py-2 text-base font-bold text-rose-200">
             {error}
           </div>
         )}
 
         {infoMessage && (
-          <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 py-2 text-xs font-semibold text-emerald-300">
+          <div className="border-2 border-emerald-500 bg-emerald-950 px-3 py-2 text-base font-bold text-emerald-200">
             {infoMessage}
           </div>
         )}
@@ -199,13 +199,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
         <button
           type="submit"
           disabled={loading}
-          className="w-full rounded-2xl bg-amber-500 py-3.5 text-sm font-extrabold text-slate-950 shadow-lg shadow-amber-500/20 disabled:opacity-50"
+          className="rpg-btn-gold w-full py-3.5 disabled:opacity-50"
         >
           {loading
-            ? 'Please wait...'
+            ? 'LOADING...'
             : mode === 'signin'
-              ? 'Enter FitQuest'
-              : 'Create Adventurer'}
+              ? 'ENTER REALM'
+              : 'CREATE HERO'}
         </button>
       </form>
     </div>
