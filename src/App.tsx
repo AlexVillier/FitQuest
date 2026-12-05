@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { useAuthAndProfile } from './hooks/useAuthAndProfile';
 import { useCounterAttackCheck } from './hooks/useCounterAttackCheck';
 import { useWorkoutLogger } from './hooks/useWorkoutLogger';
