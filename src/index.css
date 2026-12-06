@@ -31,11 +31,19 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Crisp 1px pixel shadow for light text on dark windows */
 .font-pixel-title {
   font-family: 'Press Start 2P', monospace;
   letter-spacing: 0.04em;
   line-height: 1.45;
-  text-shadow: 2px 2px 0px #06040e;
+  text-shadow: 1px 1px 0px rgba(6, 4, 14, 0.85);
+}
+
+/* Remove dark drop shadow when dark ink sits on bright gold/amber/sky tabs */
+.font-pixel-title.text-slate-950,
+.font-pixel-title.text-amber-950,
+.font-pixel-flat {
+  text-shadow: none;
 }
 
 .font-pixel-body {
@@ -88,14 +96,14 @@ body {
 .rpg-btn-gold {
   font-family: 'Press Start 2P', monospace;
   font-size: 0.72rem;
-  color: #1f1204;
+  color: #1a0f02;
   background: linear-gradient(180deg, #ffe07d 0%, #f6b93b 55%, #d98a1c 100%);
   border: 3px solid #fff3c4;
   box-shadow:
     0 4px 0 0 #7a4608,
     0 6px 0 0 #05040a;
   border-radius: 2px;
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6);
+  text-shadow: none;
   transition: transform 60ms steps(2), box-shadow 60ms steps(2);
 }
 
@@ -116,7 +124,7 @@ body {
     0 4px 0 0 #5c0c0c,
     0 6px 0 0 #05040a;
   border-radius: 2px;
-  text-shadow: 2px 2px 0 #450a0a;
+  text-shadow: 1px 1px 0 #450a0a;
   transition: transform 60ms steps(2), box-shadow 60ms steps(2);
 }
 

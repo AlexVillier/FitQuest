@@ -1,13 +1,14 @@
 import React, { useEffect, useState } from 'react';
-import { Crown, Target, LogOut, Sparkles, Compass, Trophy } from 'lucide-react';
+import { Crown, Target, LogOut, Sparkles, Compass, Trophy, Shield } from 'lucide-react';
 import {
   db,
   type AvatarClass,
   type AvatarColor,
   type FitnessGoal,
+  type LocalInventoryItem,
   type PlayerProfile,
 } from '../db/fitquestDb';
-import { PixelHeroAvatar } from './PixelArt';
+import { PixelHeroAvatar, PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 
 interface ProfileScreenProps {
   profile: PlayerProfile;
@@ -49,21 +50,46 @@ const STARTER_TITLES = [
   'Guild Champion',
 ];
 
+const GEAR_SLOTS: {
+  slot: LocalInventoryItem['slot'];
+  label: string;
+  emptyText: string;
+}[] = [
+  { slot: 'weapon', label: 'WEAPON', emptyText: 'No weapon equipped' },
+  { slot: 'armor', label: 'ARMOR', emptyText: 'No armor equipped' },
+  { slot: 'trinket', label: 'TRINKET', emptyText: 'No trinket equipped' },
+];
+
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   profile,
   updateProfile,
   onSignOut,
 }) => {
   const [totalWorkouts, setTotalWorkouts] = useState(0);
+  const [equippedBySlot, setEquippedBySlot] = useState<
+    Partial<Record<LocalInventoryItem['slot'], LocalInventoryItem>>
+  >({});
   const [availableTitles, setAvailableTitles] = useState<string[]>(STARTER_TITLES);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    async function loadStats() {
-      const count = await db.workoutLogs.where('user_id').equals(profile.id).count();
+    async function loadProfileDetails() {
+      const [count, userItems] = await Promise.all([
+        db.workoutLogs.where('user_id').equals(profile.id).count(),
+        db.inventory.where('user_id').equals(profile.id).toArray(),
+      ]);
+
       if (!active) return;
       setTotalWorkouts(count);
+
+      const slotMap: Partial<Record<LocalInventoryItem['slot'], LocalInventoryItem>> = {};
+      for (const item of userItems) {
+        if (item.equipped && !slotMap[item.slot]) {
+          slotMap[item.slot] = item;
+        }
+      }
+      setEquippedBySlot(slotMap);
 
       const mergedTitles = Array.from(
         new Set([
@@ -73,7 +99,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       );
       setAvailableTitles(mergedTitles);
     }
-    void loadStats();
+    void loadProfileDetails();
     return () => {
       active = false;
     };
@@ -89,6 +115,24 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const activeColor = profile.avatar_color ?? 'gold';
   const activeTitle = profile.active_title ?? 'Novice Adventurer';
 
+  const equippedItems = Object.values(equippedBySlot).filter(
+    (item): item is LocalInventoryItem => Boolean(item)
+  );
+
+  // Aggregate bonuses by stat (e.g., "+12 ATK • +8 DEF")
+  const bonusTotals = equippedItems.reduce<Record<string, number>>((acc, item) => {
+    const key = item.bonus_stat.toUpperCase();
+    acc[key] = (acc[key] ?? 0) + item.bonus_value;
+    return acc;
+  }, {});
+
+  const bonusSummaryText =
+    Object.keys(bonusTotals).length > 0
+      ? Object.entries(bonusTotals)
+          .map(([stat, val]) => `+${val} ${stat}`)
+          .join(' • ')
+      : 'NO ACTIVE GEAR BONUSES';
+
   return (
     <div className="min-h-full space-y-5 px-4 pb-28 pt-4 text-slate-100">
       {/* Hero Banner Card */}
@@ -103,7 +147,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="font-pixel-title text-xs text-amber-300 truncate">
+            <div className="truncate font-pixel-title text-xs text-amber-300">
               {profile.username}
             </div>
             <div className="mt-1 flex items-center gap-1.5 text-base font-bold text-amber-100">
@@ -121,6 +165,59 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             {savedNotice}
           </div>
         )}
+      </div>
+
+      {/* Equipped Weapon, Armor & Trinket Loadout */}
+      <div className="rpg-window-steel space-y-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
+            <Shield className="h-4 w-4" />
+            <span>EQUIPPED LOADOUT</span>
+          </div>
+          <span className="font-pixel-title text-[8px] text-emerald-300">
+            {bonusSummaryText}
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          {GEAR_SLOTS.map(({ slot, label, emptyText }) => {
+            const equipped = equippedBySlot[slot];
+            return (
+              <div
+                key={slot}
+                className="flex items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-slate-600 bg-slate-900">
+                    {slot === 'weapon' ? (
+                      <PixelSwordIcon className="h-5 w-5" />
+                    ) : (
+                      <PixelShieldIcon className="h-5 w-5" />
+                    )}
+                  </div>
+                  <div className="min-w-0">
+                    <div className="font-pixel-title text-[8px] text-slate-400">
+                      {label}
+                    </div>
+                    <div className="truncate text-base font-bold text-white">
+                      {equipped ? equipped.item_name : emptyText}
+                    </div>
+                  </div>
+                </div>
+
+                {equipped ? (
+                  <span className="shrink-0 border border-emerald-400/50 bg-emerald-950/90 px-2 py-1 font-pixel-title text-[8px] text-emerald-300">
+                    +{equipped.bonus_value} {equipped.bonus_stat.toUpperCase()}
+                  </span>
+                ) : (
+                  <span className="shrink-0 font-pixel-title text-[8px] text-slate-500">
+                    —
+                  </span>
+                )}
+              </div>
+            );
+          })}
+        </div>
       </div>
 
       {/* Appearance Customizer */}
