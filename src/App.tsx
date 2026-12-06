@@ -8,21 +8,26 @@ import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { GearScreen } from './components/GearScreen';
 import { RivalsScreen } from './components/RivalsScreen';
 import { AuthScreen } from './components/AuthScreen';
+import { WeeklyVictoryModal } from './components/WeeklyVictoryModal';
+import { ProfileScreen } from './components/ProfileScreen';
 
 export function App() {
-  const { 
+  const {
     profile,
     loading,
     error,
     signIn,
     signUp,
-    updateProfile
+    signOut,
+    updateProfile,
   } = useAuthAndProfile();
   const {
     logWorkout,
     logging,
     lastOutcome,
     clearOutcome,
+    weeklyReward,
+    clearWeeklyReward,
   } = useWorkoutLogger({ profile, updateProfile });
 
   const [activeTab, setActiveTab] = useState<AppTab>('quest');
@@ -101,6 +106,14 @@ export function App() {
         <RivalsScreen profile={profile}/>
       )}
 
+      {activeTab === 'profile' && (
+        <ProfileScreen
+          profile={profile}
+          updateProfile={updateProfile}
+          onSignOut={signOut}
+        />
+      )}
+
       <WorkoutLoggerModal
         isOpen={loggerOpen}
         onClose={() => setLoggerOpen(false)}
@@ -108,6 +121,11 @@ export function App() {
         loading={logging}
         outcome={lastOutcome}
         onClearOutcome={clearOutcome}
+      />
+
+      <WeeklyVictoryModal
+        reward={weeklyReward}
+        onClose={clearWeeklyReward}
       />
 
       <BottomTabBar

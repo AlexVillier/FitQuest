@@ -3,6 +3,8 @@ import Dexie, { type Table } from 'dexie';
 export type FitnessGoal = 'strength' | 'weight_loss' | 'endurance' | 'wellness';
 export type GameMode = 'training' | 'adventure';
 export type ExerciseCategory = 'upper' | 'lower' | 'cardio' | 'core_mobility' | 'full_body';
+export type AvatarClass = 'knight' | 'ranger' | 'mage' | 'monk';
+export type AvatarColor = 'gold' | 'crimson' | 'emerald' | 'azure' | 'amethyst';
 
 export interface PlayerProfile {
   id: string;
@@ -28,6 +30,9 @@ export interface PlayerProfile {
   enemy_hp_max: number;
   enemy_level: number;
   last_workout_at: string;
+  active_title?: string;
+  avatar_class?: AvatarClass;
+  avatar_color?: AvatarColor;
 }
 
 export interface LocalWorkoutLog {
@@ -65,19 +70,36 @@ export interface PendingProfileSync {
   created_at: number;
 }
 
+export interface LocalWeeklyChallenge {
+  id: string;
+  week_start: string;
+  player_1_id: string;
+  player_2_id: string;
+  p1_goal_target: number;
+  p1_current_progress: number;
+  p2_goal_target: number;
+  p2_current_progress: number;
+  status: 'active' | 'completed';
+  created_at?: string;
+  synced: number; // 0 = pending remote sync, 1 = synced
+  reward_claimed?: number; // 0 = unclaimed, 1 = claimed locally
+}
+
 class FitQuestDatabase extends Dexie {
   profiles!: Table<PlayerProfile, string>;
   pendingSyncs!: Table<PendingProfileSync, number>;
   workoutLogs!: Table<LocalWorkoutLog, number>;
   inventory!: Table<LocalInventoryItem, number>;
+  weeklyChallenges!: Table<LocalWeeklyChallenge, string>;
 
   constructor() {
     super('FitQuestDB');
-    this.version(2).stores({
+    this.version(3).stores({
       profiles: 'id, username',
       pendingSyncs: '++id, user_id, created_at',
       workoutLogs: '++local_id, user_id, exercise_name, synced, created_at',
       inventory: '++local_id, user_id, equipped, synced',
+      weeklyChallenges: 'id, player_1_id, player_2_id, status, synced',
     });
   }
 }

@@ -6,13 +6,16 @@ import {
   type LocalInventoryItem,
   type LocalWorkoutLog,
   type PlayerProfile,
+  type LocalWeeklyChallenge,
 } from '../db/fitquestDb';
+import { applyWorkoutToChallenge } from '../lib/challengeProgress';
 import { generateLootDrop, processWorkout } from '../lib/gameEngine';
 import {
   applyStatLevelUps,
   getBiomeForDistance,
   spawnNextEnemy,
 } from '../lib/rpgProgression';
+import { claimWeeklyChallengeVictory, type WeeklyVictoryReward } from '../lib/weeklyReward';
 
 export interface LogWorkoutParams {
   exerciseName: string;
@@ -41,6 +44,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
   const [logging, setLogging] = useState(false);
   const [syncingLogs, setSyncingLogs] = useState(false);
   const [lastOutcome, setLastOutcome] = useState<CombatOutcome | null>(null);
+  const [weeklyReward, setWeeklyReward] = useState<WeeklyVictoryReward | null>(null);
 
   // 1. Sync any offline workout logs and loot items to Supabase
   const syncOfflineRecords = useCallback(async () => {
@@ -101,6 +105,17 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
             synced: 1,
             remote_id: data.id,
           });
+        }
+      }
+
+      const unsyncedChallenges = await db.weeklyChallenges
+        .where('synced')
+        .equals(0)
+        .toArray();
+
+      for (const item of unsyncedChallenges) {
+        if (item.player_1_id === profile.id || item.player_2_id === profile.id) {
+          await syncChallengeToSupabase(item);
         }
       }
     } finally {
@@ -230,6 +245,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           synced: 0,
         };
         await db.workoutLogs.add(newLog);
+        await advanceActiveChallenges(profile.id, distanceKm);
 
         // Update profile locally + queue Supabase patch
         await updateProfile({
@@ -276,12 +292,93 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
     return () => window.removeEventListener('online', handleOnline);
   }, [profile, syncOfflineRecords]);
 
+  const syncChallengeToSupabase = useCallback(async (item: LocalWeeklyChallenge) => {
+    if (!navigator.onLine) return;
+
+    const { error } = await supabase
+      .from('weekly_challenges')
+      .update({
+        p1_current_progress: item.p1_current_progress,
+        p2_current_progress: item.p2_current_progress,
+        status: item.status,
+      })
+      .eq('id', item.id);
+
+    if (!error) {
+      await db.weeklyChallenges.update(item.id, { synced: 1 });
+    }
+  }, []);
+
+  const advanceActiveChallenges = useCallback(
+    async (userId: string, workoutDistanceKm: number) => {
+      if (!profile) return;
+
+      if (navigator.onLine) {
+        const { data, error } = await supabase
+          .from('weekly_challenges')
+          .select('*')
+          .or(`player_1_id.eq.${userId},player_2_id.eq.${userId}`)
+          .eq('status', 'active');
+
+        if (!error && data) {
+          for (const row of data) {
+            const existingLocal = await db.weeklyChallenges.get(row.id as string);
+            if (!existingLocal || existingLocal.synced === 1) {
+              await db.weeklyChallenges.put({
+                id: row.id as string,
+                week_start: row.week_start as string,
+                player_1_id: row.player_1_id as string,
+                player_2_id: row.player_2_id as string,
+                p1_goal_target: Number(row.p1_goal_target),
+                p1_current_progress: Number(row.p1_current_progress),
+                p2_goal_target: Number(row.p2_goal_target),
+                p2_current_progress: Number(row.p2_current_progress),
+                status: (row.status as 'active' | 'completed') ?? 'active',
+                created_at: row.created_at as string | undefined,
+                synced: 1,
+                reward_claimed: existingLocal?.reward_claimed ?? 0,
+              });
+            }
+          }
+        }
+      }
+
+      const activeLocal = await db.weeklyChallenges
+        .where('status')
+        .equals('active')
+        .filter((c) => c.player_1_id === userId || c.player_2_id === userId)
+        .toArray();
+
+      for (const challenge of activeLocal) {
+        const updated = applyWorkoutToChallenge(challenge, userId, workoutDistanceKm);
+        await db.weeklyChallenges.put(updated);
+        void syncChallengeToSupabase(updated);
+
+        if (
+          updated.status === 'completed' &&
+          challenge.status !== 'completed' &&
+          !challenge.reward_claimed
+        ) {
+          const reward = await claimWeeklyChallengeVictory(
+            updated,
+            profile,
+            updateProfile
+          );
+          setWeeklyReward(reward);
+        }
+      }
+    },
+    [profile, updateProfile, syncChallengeToSupabase]
+  );
+
   return {
     logWorkout,
     logging,
     syncingLogs,
     lastOutcome,
     clearOutcome: () => setLastOutcome(null),
+    weeklyReward,
+    clearWeeklyReward: () => setWeeklyReward(null),
     syncOfflineRecords,
   };
 }

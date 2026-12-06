@@ -7,9 +7,10 @@ import {
   Heart,
   MapPin,
   Sparkles,
+  Crown,
 } from 'lucide-react';
 import type { GameMode, PlayerProfile } from '../db/fitquestDb';
-import { PixelSlimeBoss, PixelSwordIcon } from './PixelArt';
+import { PixelHeroAvatar, PixelSlimeBoss, PixelSwordIcon } from './PixelArt';
 
 interface QuestArenaProps {
   profile: PlayerProfile;
@@ -43,6 +44,8 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
   );
   const biomeClass =
     BIOME_CLASSES[profile.current_biome] ?? BIOME_CLASSES['Starting Meadow'];
+
+  const activeTitle = profile.active_title ?? 'Novice Adventurer';
 
   return (
     <div className={`min-h-full ${biomeClass} crt-scanlines px-4 pb-28 pt-3 text-slate-100`}>
@@ -181,14 +184,37 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
         </div>
       )}
 
-      {/* Player Status Window */}
+      {/* Player Status Window with Custom Sprite & Title */}
       <div className="rpg-window-steel mt-4 p-4">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="font-pixel-title text-[10px] text-emerald-300">
-            {profile.username} • LV.{profile.level}
-          </span>
-          <span className="font-pixel-title text-[10px] text-slate-200">
-            HP {profile.hp_current}/{profile.hp_max}
+        <div className="mb-3 flex items-center gap-3">
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center border-2 border-amber-300/70 bg-slate-950">
+            <PixelHeroAvatar
+              avatarClass={profile.avatar_class}
+              avatarColor={profile.avatar_color}
+              className="h-12 w-12 animate-pixel-bob"
+            />
+          </div>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center justify-between gap-2">
+              <span className="truncate font-pixel-title text-[10px] text-emerald-300">
+                {profile.username}
+              </span>
+              <span className="shrink-0 font-pixel-title text-[9px] text-amber-300">
+                LV.{profile.level}
+              </span>
+            </div>
+            <div className="mt-1 flex items-center gap-1 text-base font-bold text-amber-100">
+              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+              <span className="truncate">{activeTitle}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="mb-1.5 flex items-center justify-between">
+          <span className="font-pixel-title text-[9px] text-emerald-300">HERO HP</span>
+          <span className="font-pixel-title text-[9px] text-slate-200">
+            {profile.hp_current}/{profile.hp_max}
           </span>
         </div>
         <div className="rpg-bar-track mb-3">
@@ -197,6 +223,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
             style={{ width: `${playerHpPct}%` }}
           />
         </div>
+
         <div className="grid grid-cols-4 gap-2 text-center">
           <div className="border-2 border-slate-600 bg-slate-950/90 py-1.5">
             <div className="font-pixel-title text-[8px] text-slate-400">ATK</div>
