@@ -41,7 +41,6 @@ function deduplicateInventory(rows: LocalInventoryItem[]): LocalInventoryItem[] 
 export const GearScreen: React.FC<GearScreenProps> = ({ profile, updateProfile }) => {
   const [items, setItems] = useState<LocalInventoryItem[]>([]);
   const [slotFilter, setSlotFilter] = useState<'all' | LocalInventoryItem['slot']>('all');
-  const [busyId, setBusyId] = useState<number | null>(null);
   const [equipError, setEquipError] = useState<string | null>(null);
 
   const loadInventory = useCallback(async () => {
@@ -324,7 +323,6 @@ export const GearScreen: React.FC<GearScreenProps> = ({ profile, updateProfile }
           {visibleItems.map((item, idx) => {
             const badgeClass = RARITY_BADGES[item.rarity] ?? RARITY_BADGES.Common;
             const rowKey = item.local_id ?? item.remote_id ?? `${item.item_name}-${idx}`;
-            const isBusy = busyId !== null && busyId === item.local_id;
 
             return (
               <div
