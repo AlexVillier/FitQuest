@@ -10,6 +10,8 @@ import { RivalsScreen } from './components/RivalsScreen';
 import { AuthScreen } from './components/AuthScreen';
 import { WeeklyVictoryModal } from './components/WeeklyVictoryModal';
 import { ProfileScreen } from './components/ProfileScreen';
+import { useTutorial } from './hooks/useTutorial';
+import { TutorialOverlay } from './components/TutorialOverlay';
 
 export function App() {
   const {
@@ -47,6 +49,12 @@ export function App() {
   const { counterAttackAlert, dismissCounterAttackAlert } = useCounterAttackCheck({
     profile,
     updateProfile,
+  });
+
+  const tutorial = useTutorial({
+    userId: profile?.id,
+    setActiveTab,
+    setLoggerOpen,
   });
 
   if (loading) {
@@ -111,6 +119,7 @@ export function App() {
           profile={profile}
           updateProfile={updateProfile}
           onSignOut={signOut}
+          onReplayTutorial={tutorial.restartTutorial}
         />
       )}
 
@@ -128,10 +137,24 @@ export function App() {
         onClose={clearWeeklyReward}
       />
 
+      <TutorialOverlay
+        isOpen={tutorial.isOpen}
+        step={tutorial.currentStep}
+        stepIndex={tutorial.stepIndex}
+        totalSteps={tutorial.totalSteps}
+        onNext={tutorial.nextStep}
+        onPrev={tutorial.prevStep}
+        onSkip={tutorial.skipTutorial}
+      />
+
       <BottomTabBar
         activeTab={activeTab}
         onSelectTab={setActiveTab}
         onOpenLogger={() => setLoggerOpen(true)}
+        tutorialActive={tutorial.isOpen}
+        highlightedTab={tutorial.currentStep?.advanceOnTab}
+        allowTabInteraction={Boolean(tutorial.currentStep?.allowTargetInteraction)}
+        onTutorialTabAdvance={tutorial.nextStep}
       />
     </div>
   );

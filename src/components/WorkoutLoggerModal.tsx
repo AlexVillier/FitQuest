@@ -103,10 +103,10 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/85">
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/85">
       <div
-        className="rpg-window w-full max-w-md border-b-0 px-5 pt-5 text-slate-100"
-        style={{ paddingBottom: 'calc(1.25rem + env(safe-area-inset-bottom))' }}
+        className="rpg-window max-h-[88vh] w-full max-w-md overflow-y-auto border-b-0 px-5 pt-5 text-slate-100"
+        style={{ paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
       >
         <div className="mb-4 flex items-center justify-between">
           <h2 className="font-pixel-title text-xs text-amber-300">
@@ -197,117 +197,121 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
         ) : (
           /* Exercise Input Form */
           <form onSubmit={handleFormSubmit} className="space-y-4">
-            {/* Category Selector Tabs */}
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {CATEGORIES.map((cat) => (
-                <button
-                  key={cat.id}
-                  type="button"
-                  onClick={() => handleCategoryChange(cat.id)}
-                  className={`shrink-0 border-2 px-3 py-2 text-left transition ${
-                    category === cat.id
-                      ? 'border-amber-200 bg-amber-500 text-slate-950'
-                      : 'border-slate-600 bg-slate-950 text-slate-300'
-                  }`}
-                >
-                  <div className="text-base font-bold leading-none">{cat.label}</div>
-                  <div
-                    className={`mt-1 font-pixel-title text-[8px] ${
-                      category === cat.id ? 'text-slate-950' : 'text-amber-300'
+            <div data-tutorial="logger-category" className="space-y-3">
+              {/* Category Selector Tabs */}
+              <div className="flex gap-2 overflow-x-auto pb-1">
+                {CATEGORIES.map((cat) => (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    onClick={() => handleCategoryChange(cat.id)}
+                    className={`shrink-0 border-2 px-3 py-2 text-left transition ${
+                      category === cat.id
+                        ? 'border-amber-200 bg-amber-500 text-slate-950'
+                        : 'border-slate-600 bg-slate-950 text-slate-300'
                     }`}
                   >
-                    {cat.statTag}
-                  </div>
-                </button>
-              ))}
-            </div>
-
-            {/* Quick Presets */}
-            <div className="flex flex-wrap gap-1.5">
-              {activeCategory.presets.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  onClick={() => setExerciseName(preset)}
-                  className={`border px-2.5 py-0.5 text-base font-bold ${
-                    exerciseName === preset
-                      ? 'border-sky-300 bg-sky-900/70 text-sky-200'
-                      : 'border-slate-700 bg-slate-950 text-slate-400'
-                  }`}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-
-            <div>
-              <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
-                TECHNIQUE / EXERCISE
-              </label>
-              <input
-                type="text"
-                required
-                value={exerciseName}
-                onChange={(e) => setExerciseName(e.target.value)}
-                placeholder={activeCategory.placeholder}
-                className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
-                  {isCardio ? 'INTENSITY (1-10)' : 'WEIGHT (LBS/KG)'}
-                </label>
-                <input
-                  type="number"
-                  min="1"
-                  step="any"
-                  required
-                  value={weightOrIntensity}
-                  onChange={(e) => setWeightOrIntensity(e.target.value)}
-                  className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
-                />
+                    <div className="text-base font-bold leading-none">{cat.label}</div>
+                    <div
+                      className={`mt-1 font-pixel-title text-[8px] ${
+                        category === cat.id ? 'text-slate-950' : 'text-amber-300'
+                      }`}
+                    >
+                      {cat.statTag}
+                    </div>
+                  </button>
+                ))}
               </div>
+
+              {/* Quick Presets */}
+              <div className="flex flex-wrap gap-1.5">
+                {activeCategory.presets.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setExerciseName(preset)}
+                    className={`border px-2.5 py-0.5 text-base font-bold ${
+                      exerciseName === preset
+                        ? 'border-sky-300 bg-sky-900/70 text-sky-200'
+                        : 'border-slate-700 bg-slate-950 text-slate-400'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
               <div>
                 <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
-                  {isCardio ? 'MINUTES' : 'TOTAL REPS'}
+                  TECHNIQUE / EXERCISE
                 </label>
                 <input
-                  type="number"
-                  min="1"
-                  step="any"
+                  type="text"
                   required
-                  value={repsOrMinutes}
-                  onChange={(e) => setRepsOrMinutes(e.target.value)}
+                  value={exerciseName}
+                  onChange={(e) => setExerciseName(e.target.value)}
+                  placeholder={activeCategory.placeholder}
                   className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
                 />
               </div>
             </div>
 
-            <div>
-              <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
-                DISTANCE (KM - OPTIONAL)
-              </label>
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={distanceKm}
-                onChange={(e) => setDistanceKm(e.target.value)}
-                placeholder="0.00"
-                className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
-              />
-            </div>
+            <div data-tutorial="logger-metrics" className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                    {isCardio ? 'INTENSITY (1-10)' : 'WEIGHT (LBS/KG)'}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    required
+                    value={weightOrIntensity}
+                    onChange={(e) => setWeightOrIntensity(e.target.value)}
+                    className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                    {isCardio ? 'MINUTES' : 'TOTAL REPS'}
+                  </label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    required
+                    value={repsOrMinutes}
+                    onChange={(e) => setRepsOrMinutes(e.target.value)}
+                    className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
+                  />
+                </div>
+              </div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-3.5 disabled:opacity-50"
-            >
-              <PixelSwordIcon className="h-4 w-4" />
-              <span>{loading ? 'STRIKING...' : 'EXECUTE STRIKE'}</span>
-            </button>
+              <div>
+                <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
+                  DISTANCE (KM - OPTIONAL)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={distanceKm}
+                  onChange={(e) => setDistanceKm(e.target.value)}
+                  placeholder="0.00"
+                  className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg text-white focus:border-amber-400 focus:outline-none"
+                />
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-3.5 disabled:opacity-50"
+              >
+                <PixelSwordIcon className="h-4 w-4" />
+                <span>{loading ? 'STRIKING...' : 'EXECUTE STRIKE'}</span>
+              </button>
+            </div>
           </form>
         )}
       </div>

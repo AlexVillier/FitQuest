@@ -167,7 +167,7 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
       </div>
 
       {/* Create New Weekly Challenge */}
-      <form onSubmit={handleCreateChallenge} className="rpg-window-steel space-y-3 p-4">
+      <form data-tutorial="rivals-form" onSubmit={handleCreateChallenge} className="rpg-window-steel space-y-3 p-4">
         <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
           <PlusSquare className="h-4 w-4" />
           <span>ISSUE 1V1 WEEKLY DUEL</span>

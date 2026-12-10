@@ -63,7 +63,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
       </div>
 
       {/* Mode Switcher: Adventure vs. Training Dojo */}
-      <div className="rpg-window-steel mb-5 grid grid-cols-2 gap-1 p-1">
+      <div data-tutorial="quest-modes" className="rpg-window-steel mb-5 grid grid-cols-2 gap-1 p-1">
         <button
           type="button"
           onClick={() => onToggleMode('adventure')}
@@ -246,6 +246,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
 
       {/* Primary 16-Bit Action Button */}
       <button
+        data-tutorial="log-workout-btn"
         type="button"
         onClick={onOpenLogger}
         className="rpg-btn-gold mt-5 flex w-full items-center justify-center gap-2.5 py-4"

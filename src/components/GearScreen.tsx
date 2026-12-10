@@ -275,7 +275,7 @@ export const GearScreen: React.FC<GearScreenProps> = ({ profile, updateProfile }
 
   return (
     <div className="min-h-full px-4 pb-28 pt-4 text-slate-100">
-      <div className="rpg-window mb-4 flex items-center justify-between p-4">
+      <div data-tutorial="gear-header" className="rpg-window mb-4 flex items-center justify-between p-4">
         <div>
           <h2 className="font-pixel-title text-xs text-amber-300">ARMORY & LOOT</h2>
           <p className="mt-1 text-base text-slate-300">

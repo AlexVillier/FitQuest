@@ -14,6 +14,7 @@ interface ProfileScreenProps {
   profile: PlayerProfile;
   updateProfile: (patch: Partial<PlayerProfile>) => Promise<void>;
   onSignOut: () => Promise<void>;
+  onReplayTutorial: () => void;
 }
 
 const AVATAR_CLASSES: { id: AvatarClass; label: string }[] = [
@@ -64,6 +65,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   profile,
   updateProfile,
   onSignOut,
+  onReplayTutorial,
 }) => {
   const [totalWorkouts, setTotalWorkouts] = useState(0);
   const [equippedBySlot, setEquippedBySlot] = useState<
@@ -221,7 +223,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       </div>
 
       {/* Appearance Customizer */}
-      <div className="rpg-window-steel space-y-3 p-4">
+      <div data-tutorial="hero-appearance" className="rpg-window-steel space-y-3 p-4">
         <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
           <Sparkles className="h-4 w-4" />
           <span>HERO APPEARANCE</span>
@@ -373,6 +375,16 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           ))}
         </div>
       </div>
+
+      {/* Replay Guided Tutorial */}
+      <button
+        type="button"
+        onClick={onReplayTutorial}
+        className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-3.5"
+      >
+        <Sparkles className="h-4 w-4" />
+        <span>REPLAY REALM TUTORIAL</span>
+      </button>
 
       {/* Sign Out */}
       <button
