@@ -117,9 +117,9 @@ export function App() {
       {activeTab === 'profile' && (
         <ProfileScreen
           profile={profile}
-          updateProfile={updateProfile}
+          onUpdateProfile={updateProfile}
           onSignOut={signOut}
-          onReplayTutorial={tutorial.restartTutorial}
+          onRestartTutorial={tutorial.restartTutorial}
         />
       )}
 
