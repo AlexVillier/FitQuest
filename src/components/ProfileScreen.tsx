@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Crown,
   Target,
@@ -21,8 +21,8 @@ import {
   type LocalWorkoutLog,
   type PlayerProfile,
 } from '../db/fitquestDb';
-import { PixelHeroAvatar, PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
+import { PixelHeroAvatar, PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 
 interface ProfileScreenProps {
   profile: PlayerProfile;
@@ -76,8 +76,19 @@ function formatEffortSummary(entry: LocalWorkoutLog): string {
   const parts: string[] = [];
 
   if (entry.category === 'cardio') {
-    if (entry.volume_or_duration > 0) {
-      parts.push(`${entry.volume_or_duration} MIN`);
+    const mins =
+      typeof entry.reps === 'number' && entry.reps > 0
+        ? entry.reps
+        : entry.volume_or_duration;
+    if (mins > 0) {
+      parts.push(`${mins} MIN`);
+    }
+    if (entry.distance_km > 0) {
+      const dist = Number(entry.distance_km);
+      parts.push(`${dist.toFixed(1)} KM`);
+      if (mins > 0) {
+        parts.push(`${(mins / dist).toFixed(2)} MIN/KM`);
+      }
     }
   } else {
     if (typeof entry.weight === 'number' && entry.weight > 0) {
@@ -89,13 +100,94 @@ function formatEffortSummary(entry: LocalWorkoutLog): string {
     if (parts.length === 0 && entry.volume_or_duration > 0) {
       parts.push(`${entry.volume_or_duration} TOTAL`);
     }
-  }
-
-  if (entry.distance_km > 0) {
-    parts.push(`${Number(entry.distance_km).toFixed(1)} KM`);
+    if (entry.distance_km > 0) {
+      parts.push(`${Number(entry.distance_km).toFixed(1)} KM`);
+    }
   }
 
   return parts.length > 0 ? parts.join(' • ') : 'SESSION LOGGED';
+}
+
+function getLogStableKey(entry: LocalWorkoutLog): string {
+  if (entry.local_id !== undefined) return `local-${entry.local_id}`;
+  if (entry.remote_id) return `remote-${entry.remote_id}`;
+  return `${entry.created_at}|${entry.exercise_name.trim().toLowerCase()}|${entry.volume_or_duration}`;
+}
+
+function getPersonalBestLogKeys(logs: LocalWorkoutLog[]): Set<string> {
+  const pbKeys = new Set<string>();
+  const chronological = [...logs].sort((a, b) =>
+    (a.created_at ?? '').localeCompare(b.created_at ?? '')
+  );
+
+  const byExercise = new Map<
+    string,
+    {
+      count: number;
+      maxWeight: number;
+      maxReps: number;
+      maxVolume: number;
+      maxDistance: number;
+      bestPace: number;
+    }
+  >();
+
+  for (const entry of chronological) {
+    const key = getLogStableKey(entry);
+    const nameKey = entry.exercise_name.trim().toLowerCase();
+    const record = byExercise.get(nameKey) ?? {
+      count: 0,
+      maxWeight: 0,
+      maxReps: 0,
+      maxVolume: 0,
+      maxDistance: 0,
+      bestPace: Infinity,
+    };
+
+    const weightVal = typeof entry.weight === 'number' ? entry.weight : 0;
+    const repsVal = typeof entry.reps === 'number' ? entry.reps : 0;
+    const volumeVal = Number(entry.volume_or_duration) || 0;
+    const distVal = Number(entry.distance_km) || 0;
+    const cardioMins =
+      entry.category === 'cardio' ? (repsVal > 0 ? repsVal : volumeVal) : 0;
+    const paceVal =
+      entry.category === 'cardio' && distVal > 0 && cardioMins > 0
+        ? cardioMins / distVal
+        : Infinity;
+
+    let achievedPb = Boolean(entry.is_pr);
+
+    if (record.count > 0) {
+      if (entry.category === 'cardio') {
+        if (record.maxDistance > 0 && distVal > record.maxDistance) achievedPb = true;
+        if (Number.isFinite(record.bestPace) && paceVal < record.bestPace) achievedPb = true;
+        if (record.maxVolume > 0 && cardioMins > record.maxVolume) achievedPb = true;
+      } else {
+        if (record.maxWeight > 0 && weightVal > record.maxWeight) achievedPb = true;
+        if (record.maxReps > 0 && repsVal > record.maxReps) achievedPb = true;
+        if (record.maxVolume > 0 && volumeVal > record.maxVolume) achievedPb = true;
+        if (record.maxDistance > 0 && distVal > record.maxDistance) achievedPb = true;
+      }
+    }
+
+    if (achievedPb) {
+      pbKeys.add(key);
+    }
+
+    record.count += 1;
+    if (weightVal > record.maxWeight) record.maxWeight = weightVal;
+    if (repsVal > record.maxReps) record.maxReps = repsVal;
+    const effectiveEffort = entry.category === 'cardio' ? cardioMins : volumeVal;
+    if (effectiveEffort > record.maxVolume) {
+      record.maxVolume = effectiveEffort;
+    }
+    if (distVal > record.maxDistance) record.maxDistance = distVal;
+    if (paceVal < record.bestPace) record.bestPace = paceVal;
+
+    byExercise.set(nameKey, record);
+  }
+
+  return pbKeys;
 }
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
@@ -167,6 +259,11 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const totalGearBonus = equippedGear.reduce(
     (sum, item) => sum + (item.bonus_value || 0),
     0
+  );
+
+  const pbLogKeys = useMemo(
+    () => getPersonalBestLogKeys(workoutLogs),
+    [workoutLogs]
   );
 
   const filteredLogs =
@@ -372,37 +469,43 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
           </div>
         ) : (
           <div className="space-y-2">
-            {workoutLogs.slice(0, 5).map((entry, idx) => (
-              <div
-                key={entry.local_id ?? entry.remote_id ?? `${entry.created_at}-${idx}`}
-                className="flex items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2"
-              >
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2">
-                    <span className="truncate text-base font-bold text-white">
-                      {entry.exercise_name}
-                    </span>
-                    {entry.is_pr && (
-                      <span className="shrink-0 border border-amber-300/70 bg-amber-950/90 px-1.5 py-0.5 font-pixel-title text-[7px] text-amber-300">
-                        PR
-                      </span>
-                    )}
-                  </div>
-                  <div className="mt-0.5 text-sm text-slate-300">
-                    {formatEffortSummary(entry)}
-                  </div>
-                </div>
+            {workoutLogs.slice(0, 5).map((entry, idx) => {
+              const stableKey = getLogStableKey(entry);
+              const isPb = pbLogKeys.has(stableKey);
 
-                <div className="shrink-0 text-right">
-                  <div className="font-pixel-title text-[8px] text-emerald-300">
-                    +{entry.xp_earned} XP
+              return (
+                <div
+                  key={`${stableKey}-${idx}`}
+                  className="flex items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="truncate text-base font-bold text-white">
+                        {entry.exercise_name}
+                      </span>
+                      {isPb && (
+                        <span className="inline-flex shrink-0 items-center gap-1 border border-emerald-300/80 bg-emerald-950/90 px-1.5 py-0.5 font-pixel-title text-[7px] text-emerald-300">
+                          <Trophy className="h-2.5 w-2.5" />
+                          <span>PB</span>
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-sm text-slate-300">
+                      {formatEffortSummary(entry)}
+                    </div>
                   </div>
-                  <div className="mt-0.5 font-pixel-title text-[7px] text-slate-400">
-                    {formatLogDate(entry.created_at)}
+
+                  <div className="shrink-0 text-right">
+                    <div className="font-pixel-title text-[8px] text-emerald-300">
+                      +{entry.xp_earned} XP
+                    </div>
+                    <div className="mt-0.5 font-pixel-title text-[7px] text-slate-400">
+                      {formatLogDate(entry.created_at)}
+                    </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -503,7 +606,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             className="rpg-window flex max-h-[85vh] w-full max-w-md flex-col p-4 text-slate-100"
             style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
           >
-            <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-slate-700 pb-2.5">
+            <div className="mb-3 flex shrink-0 items-center justify-between gap-2 border-b-2 border-slate-700 pb-2.5">
               <div className="flex items-center gap-2">
                 <Flame className="h-4 w-4 text-amber-300" />
                 <h3 className="font-pixel-title text-[10px] text-amber-300">
@@ -521,7 +624,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
 
             {/* Category Filter Pills */}
-            <div className="mb-3 flex items-center gap-1.5 overflow-x-auto shrink-0 min-h-[42px] pb-1.5">
+            <div className="mb-3 flex min-h-[42px] shrink-0 items-center gap-1.5 overflow-x-auto pb-1.5">
               {CATEGORY_FILTERS.map((pill) => (
                 <button
                   key={pill.id}
@@ -545,43 +648,49 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   No exercises match this category yet.
                 </div>
               ) : (
-                filteredLogs.map((entry, idx) => (
-                  <div
-                    key={entry.local_id ?? entry.remote_id ?? `${entry.created_at}-${idx}`}
-                    className="border-2 border-slate-700 bg-slate-950 p-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-base font-bold text-white">
-                            {entry.exercise_name}
-                          </span>
-                          {entry.is_pr && (
-                            <span className="border border-amber-300/70 bg-amber-950/90 px-1.5 py-0.5 font-pixel-title text-[7px] text-amber-300">
-                              PR
+                filteredLogs.map((entry, idx) => {
+                  const stableKey = getLogStableKey(entry);
+                  const isPb = pbLogKeys.has(stableKey);
+
+                  return (
+                    <div
+                      key={`${stableKey}-${idx}`}
+                      className="border-2 border-slate-700 bg-slate-950 p-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-base font-bold text-white">
+                              {entry.exercise_name}
                             </span>
-                          )}
+                            {isPb && (
+                              <span className="inline-flex shrink-0 items-center gap-1 border border-emerald-300/80 bg-emerald-950/90 px-1.5 py-0.5 font-pixel-title text-[7px] text-emerald-300">
+                                <Trophy className="h-2.5 w-2.5" />
+                                <span>PB</span>
+                              </span>
+                            )}
+                          </div>
+                          <div className="mt-0.5 font-pixel-title text-[7px] uppercase text-amber-200/80">
+                            {entry.category.replace('_', ' ')} • {formatLogDate(entry.created_at)}
+                          </div>
                         </div>
-                        <div className="mt-0.5 font-pixel-title text-[7px] uppercase text-amber-200/80">
-                          {entry.category.replace('_', ' ')} • {formatLogDate(entry.created_at)}
+
+                        <div className="text-right font-pixel-title text-[8px] text-emerald-300">
+                          +{entry.xp_earned} XP
                         </div>
                       </div>
 
-                      <div className="text-right font-pixel-title text-[8px] text-emerald-300">
-                        +{entry.xp_earned} XP
+                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-1.5 text-sm text-slate-300">
+                        <span>{formatEffortSummary(entry)}</span>
+                        {entry.damage_dealt > 0 && (
+                          <span className="font-pixel-title text-[8px] text-rose-300">
+                            {entry.damage_dealt} DMG
+                          </span>
+                        )}
                       </div>
                     </div>
-
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-1.5 text-sm text-slate-300">
-                      <span>{formatEffortSummary(entry)}</span>
-                      {entry.damage_dealt > 0 && (
-                        <span className="font-pixel-title text-[8px] text-rose-300">
-                          {entry.damage_dealt} DMG
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </div>

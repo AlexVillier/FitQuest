@@ -128,6 +128,20 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
         {outcome ? (
           <div className="space-y-4 py-1">
             <div className="rpg-parchment space-y-3 p-4">
+              {outcome.isPersonalBest && (
+                <div className="border-2 border-emerald-800 bg-emerald-300/60 px-2.5 py-2 text-center text-emerald-950">
+                  <div className="flex items-center justify-center gap-1.5 font-pixel-title text-[9px]">
+                    <Trophy className="h-4 w-4 shrink-0" />
+                    <span>NEW PERSONAL BEST! (+35% DMG &amp; XP)</span>
+                  </div>
+                  {outcome.recordsBroken.length > 0 && (
+                    <div className="mt-1 font-pixel-title text-[7px] text-emerald-900">
+                      {outcome.recordsBroken.join(' • ')}
+                    </div>
+                  )}
+                </div>
+              )}
+
               {outcome.isCritical && (
                 <div className="flex items-center justify-center gap-2 border-2 border-amber-700 bg-amber-300/60 px-2.5 py-1.5 font-pixel-title text-[9px] text-amber-950">
                   <Sparkles className="h-4 w-4 shrink-0" />

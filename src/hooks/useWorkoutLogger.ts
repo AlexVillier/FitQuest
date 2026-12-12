@@ -10,6 +10,7 @@ import {
 } from '../db/fitquestDb';
 import { applyWorkoutToChallenge } from '../lib/challengeProgress';
 import { generateLootDrop, processWorkout } from '../lib/gameEngine';
+import { evaluateExercisePersonalBest } from '../lib/personalBests';
 import {
   applyStatLevelUps,
   getBiomeForDistance,
@@ -30,6 +31,8 @@ export interface LogWorkoutParams {
 export interface CombatOutcome {
   damageDealt: number;
   isCritical: boolean;
+  isPersonalBest: boolean;
+  recordsBroken: string[];
   xpEarned: number;
   specializedStat: string;
   enemyDefeated: boolean;
@@ -166,7 +169,18 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
       setLogging(true);
 
       try {
-        const rollingBaseline = await getRollingBaseline(profile.id, exerciseName);
+        const [rollingBaseline, pbEval] = await Promise.all([
+          getRollingBaseline(profile.id, exerciseName),
+          evaluateExercisePersonalBest({
+            userId: profile.id,
+            exerciseName,
+            category,
+            volumeOrDuration,
+            weight,
+            reps,
+            distanceKm,
+          }),
+        ]);
 
         // Run RPG math
         const result = processWorkout(profile, {
@@ -177,11 +191,14 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         });
 
         const isTraining = profile.current_mode === 'training';
-        const effectiveDamage = isTraining ? 0 : result.damageDealt;
+        const rawDamage = Math.round(result.damageDealt * pbEval.bonusMultiplier);
+        const effectiveDamage = isTraining ? 0 : rawDamage;
 
-        // Distribute base XP to all stats + extra specialized XP to primary stat
-        const generalXp = Math.round(result.baseXP * 0.25);
-        const bonusXp = isTraining ? result.specializedXP : result.baseXP;
+        // Distribute base XP to all stats + extra specialized XP to primary stat (with PB bonus)
+        const generalXp = Math.round(result.baseXP * 0.25 * pbEval.bonusMultiplier);
+        const bonusXp = Math.round(
+          (isTraining ? result.specializedXP : result.baseXP) * pbEval.bonusMultiplier
+        );
 
         const nextXp = {
           xp_hp: (profile.xp_hp ?? 0) + generalXp + (category === 'core_mobility' ? bonusXp : 0),
@@ -249,7 +266,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           weight: weight ?? null,
           reps: reps ?? null,
           distance_km: distanceKm,
-          is_pr: result.isCritical,
+          is_pr: result.isCritical || pbEval.isPersonalBest,
           damage_dealt: effectiveDamage,
           xp_earned: bonusXp + generalXp * 5,
           created_at: nowIso,
@@ -274,6 +291,8 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         const outcome: CombatOutcome = {
           damageDealt: effectiveDamage,
           isCritical: result.isCritical,
+          isPersonalBest: pbEval.isPersonalBest,
+          recordsBroken: pbEval.recordsBroken,
           xpEarned: newLog.xp_earned,
           specializedStat: result.specializedStat,
           enemyDefeated,
