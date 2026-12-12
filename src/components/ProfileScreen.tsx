@@ -22,6 +22,7 @@ import {
   type PlayerProfile,
 } from '../db/fitquestDb';
 import { PixelHeroAvatar, PixelShieldIcon, PixelSwordIcon } from './PixelArt';
+import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
 
 interface ProfileScreenProps {
   profile: PlayerProfile;
@@ -113,6 +114,8 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     let active = true;
 
     async function loadProfileDetails() {
+      await pullRemoteWorkoutLogs(profile.id);
+
       const [userLogs, userItems] = await Promise.all([
         db.workoutLogs.where('user_id').equals(profile.id).toArray(),
         db.inventory.where('user_id').equals(profile.id).toArray(),

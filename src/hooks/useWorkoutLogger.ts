@@ -15,6 +15,7 @@ import {
   getBiomeForDistance,
   spawnNextEnemy,
 } from '../lib/rpgProgression';
+import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
 import { claimWeeklyChallengeVictory, type WeeklyVictoryReward } from '../lib/weeklyReward';
 
 export interface LogWorkoutParams {
@@ -122,6 +123,8 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           await syncChallengeToSupabase(item);
         }
       }
+
+      await pullRemoteWorkoutLogs(profile.id);
     } finally {
       setSyncingLogs(false);
     }
