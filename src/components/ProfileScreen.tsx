@@ -518,13 +518,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             </div>
 
             {/* Category Filter Pills */}
-            <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+            <div className="mb-3 flex items-center gap-1.5 overflow-x-auto shrink-0 min-h-[42px] pb-1.5">
               {CATEGORY_FILTERS.map((pill) => (
                 <button
                   key={pill.id}
                   type="button"
                   onClick={() => setHistoryFilter(pill.id)}
-                  className={`shrink-0 border-2 px-2.5 py-1 font-pixel-title text-[8px] ${
+                  className={`shrink-0 border-2 px-2.5 py-2 font-pixel-title text-[8px] leading-none transition ${
                     historyFilter === pill.id
                       ? 'border-amber-200 bg-amber-500 text-slate-950'
                       : 'border-slate-700 bg-slate-950 text-slate-300'
