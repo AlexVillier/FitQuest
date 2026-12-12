@@ -48,6 +48,8 @@ export interface LocalWorkoutLog {
   xp_earned: number;
   created_at: string;
   synced: number; // 0 = pending upload, 1 = synced to Supabase
+  weight?: number | null;
+  reps?: number | null;
 }
 
 export interface LocalInventoryItem {
@@ -94,7 +96,7 @@ class FitQuestDatabase extends Dexie {
 
   constructor() {
     super('FitQuestDB');
-    this.version(3).stores({
+    this.version(4).stores({
       profiles: 'id, username',
       pendingSyncs: '++id, user_id, created_at',
       workoutLogs: '++local_id, user_id, exercise_name, synced, created_at',

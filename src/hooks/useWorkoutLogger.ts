@@ -22,6 +22,8 @@ export interface LogWorkoutParams {
   category: ExerciseCategory;
   volumeOrDuration: number; // e.g., weight * reps, or minutes
   distanceKm?: number;
+  weight?: number | null;
+  reps?: number | null;
 }
 
 export interface CombatOutcome {
@@ -64,6 +66,8 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
             exercise_name: log.exercise_name,
             category: log.category,
             volume_or_duration: log.volume_or_duration,
+            weight: log.weight ?? null,
+            reps: log.reps ?? null,
             distance_km: log.distance_km,
             is_pr: log.is_pr,
             damage_dealt: log.damage_dealt,
@@ -152,6 +156,8 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
       category,
       volumeOrDuration,
       distanceKm = 0,
+      weight,
+      reps,
     }: LogWorkoutParams): Promise<CombatOutcome | null> => {
       if (!profile) return null;
       setLogging(true);
@@ -237,6 +243,8 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           exercise_name: exerciseName.trim(),
           category,
           volume_or_duration: volumeOrDuration,
+          weight: weight ?? null,
+          reps: reps ?? null,
           distance_km: distanceKm,
           is_pr: result.isCritical,
           damage_dealt: effectiveDamage,

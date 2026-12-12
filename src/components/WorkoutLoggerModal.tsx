@@ -94,6 +94,8 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
       category,
       volumeOrDuration: effortScore,
       distanceKm: dist,
+      weight: isCardio ? null : a,
+      reps: isCardio ? null : b,
     });
   };
 

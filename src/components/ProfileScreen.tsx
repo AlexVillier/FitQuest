@@ -1,400 +1,589 @@
 import React, { useEffect, useState } from 'react';
-import { Crown, Target, LogOut, Sparkles, Compass, Trophy, Shield } from 'lucide-react';
+import {
+  Crown,
+  Target,
+  LogOut,
+  Compass,
+  Trophy,
+  Shield,
+  ScrollText,
+  ChevronRight,
+  X,
+  Flame,
+} from 'lucide-react';
 import {
   db,
   type AvatarClass,
   type AvatarColor,
+  type ExerciseCategory,
   type FitnessGoal,
   type LocalInventoryItem,
+  type LocalWorkoutLog,
   type PlayerProfile,
 } from '../db/fitquestDb';
 import { PixelHeroAvatar, PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 
 interface ProfileScreenProps {
   profile: PlayerProfile;
-  updateProfile: (patch: Partial<PlayerProfile>) => Promise<void>;
+  onUpdateProfile: (updates: Partial<PlayerProfile>) => Promise<void>;
+  onRestartTutorial: () => void;
   onSignOut: () => Promise<void>;
-  onReplayTutorial: () => void;
 }
 
 const AVATAR_CLASSES: { id: AvatarClass; label: string }[] = [
-  { id: 'knight', label: 'Knight' },
-  { id: 'ranger', label: 'Ranger' },
-  { id: 'mage', label: 'Mage' },
-  { id: 'monk', label: 'Monk' },
+  { id: 'knight', label: 'KNIGHT' },
+  { id: 'ranger', label: 'RANGER' },
+  { id: 'mage', label: 'MAGE' },
+  { id: 'monk', label: 'MONK' },
 ];
 
 const AVATAR_COLORS: { id: AvatarColor; label: string; swatch: string }[] = [
-  { id: 'gold', label: 'Sun Gold', swatch: 'bg-amber-400' },
-  { id: 'crimson', label: 'Crimson', swatch: 'bg-red-600' },
-  { id: 'emerald', label: 'Emerald', swatch: 'bg-emerald-500' },
-  { id: 'azure', label: 'Azure', swatch: 'bg-blue-600' },
-  { id: 'amethyst', label: 'Amethyst', swatch: 'bg-purple-600' },
+  { id: 'gold', label: 'GOLD', swatch: 'bg-amber-400' },
+  { id: 'crimson', label: 'CRIMSON', swatch: 'bg-rose-600' },
+  { id: 'emerald', label: 'EMERALD', swatch: 'bg-emerald-600' },
+  { id: 'azure', label: 'AZURE', swatch: 'bg-sky-500' },
+  { id: 'amethyst', label: 'AMETHYST', swatch: 'bg-purple-600' },
 ];
 
-const GOAL_OPTIONS: { value: FitnessGoal; label: string; bonusNote: string }[] = [
-  { value: 'strength', label: 'Strength & Lifts', bonusNote: '+20% XP on Upper & Full Body' },
-  { value: 'weight_loss', label: 'Lose Weight', bonusNote: '+20% XP on Cardio & Full Body' },
-  { value: 'endurance', label: 'Endurance & Distance', bonusNote: '+20% XP on Cardio & Lower Body' },
-  { value: 'wellness', label: 'General Wellness', bonusNote: '+20% XP on Core, Cardio & Full Body' },
+const FITNESS_GOALS: { id: FitnessGoal; label: string; desc: string }[] = [
+  { id: 'strength', label: 'STRENGTH', desc: 'Heavy lifting & progressive overload' },
+  { id: 'endurance', label: 'ENDURANCE', desc: 'Cardio stamina & sustained output' },
+  { id: 'weight_loss', label: 'WEIGHT LOSS', desc: 'High-burn sessions & active calorie pace' },
+  { id: 'wellness', label: 'WELLNESS', desc: 'Balanced health, mobility & consistency' },
 ];
 
-const STARTER_TITLES = [
-  'Novice Adventurer',
-  'Iron Apprentice',
-  'Trailblazer',
-  'Relentless Vanguard',
-  'Oathkeeper of Iron',
-  'Stridebreaker',
-  'Unbroken Challenger',
-  'Apex Ascendant',
-  'Guild Champion',
+const CATEGORY_FILTERS: { id: 'all' | ExerciseCategory; label: string }[] = [
+  { id: 'all', label: 'ALL' },
+  { id: 'upper', label: 'UPPER' },
+  { id: 'lower', label: 'LOWER' },
+  { id: 'cardio', label: 'CARDIO' },
+  { id: 'core_mobility', label: 'CORE' },
+  { id: 'full_body', label: 'FULL' },
 ];
 
-const GEAR_SLOTS: {
-  slot: LocalInventoryItem['slot'];
-  label: string;
-  emptyText: string;
-}[] = [
-  { slot: 'weapon', label: 'WEAPON', emptyText: 'No weapon equipped' },
-  { slot: 'armor', label: 'ARMOR', emptyText: 'No armor equipped' },
-  { slot: 'trinket', label: 'TRINKET', emptyText: 'No trinket equipped' },
-];
+function formatLogDate(isoOrDate?: string): string {
+  if (!isoOrDate) return 'RECENT';
+  const parsed = new Date(isoOrDate);
+  if (Number.isNaN(parsed.getTime())) return isoOrDate;
+  return parsed.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  });
+}
+
+function formatEffortSummary(entry: LocalWorkoutLog): string {
+  const parts: string[] = [];
+
+  if (entry.category === 'cardio') {
+    if (entry.volume_or_duration > 0) {
+      parts.push(`${entry.volume_or_duration} MIN`);
+    }
+  } else {
+    if (typeof entry.weight === 'number' && entry.weight > 0) {
+      parts.push(`${entry.weight} LBS`);
+    }
+    if (typeof entry.reps === 'number' && entry.reps > 0) {
+      parts.push(`${entry.reps} REPS`);
+    }
+    if (parts.length === 0 && entry.volume_or_duration > 0) {
+      parts.push(`${entry.volume_or_duration} TOTAL`);
+    }
+  }
+
+  if (entry.distance_km > 0) {
+    parts.push(`${Number(entry.distance_km).toFixed(1)} KM`);
+  }
+
+  return parts.length > 0 ? parts.join(' • ') : 'SESSION LOGGED';
+}
 
 export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   profile,
-  updateProfile,
+  onUpdateProfile,
+  onRestartTutorial,
   onSignOut,
-  onReplayTutorial,
 }) => {
-  const [totalWorkouts, setTotalWorkouts] = useState(0);
-  const [equippedBySlot, setEquippedBySlot] = useState<
-    Partial<Record<LocalInventoryItem['slot'], LocalInventoryItem>>
-  >({});
-  const [availableTitles, setAvailableTitles] = useState<string[]>(STARTER_TITLES);
-  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [equippedGear, setEquippedGear] = useState<LocalInventoryItem[]>([]);
+  const [workoutLogs, setWorkoutLogs] = useState<LocalWorkoutLog[]>([]);
+  const [savingField, setSavingField] = useState<string | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyFilter, setHistoryFilter] = useState<'all' | ExerciseCategory>('all');
 
   useEffect(() => {
     let active = true;
+
     async function loadProfileDetails() {
-      const [count, userItems] = await Promise.all([
-        db.workoutLogs.where('user_id').equals(profile.id).count(),
+      const [userLogs, userItems] = await Promise.all([
+        db.workoutLogs.where('user_id').equals(profile.id).toArray(),
         db.inventory.where('user_id').equals(profile.id).toArray(),
       ]);
 
       if (!active) return;
-      setTotalWorkouts(count);
 
-      const slotMap: Partial<Record<LocalInventoryItem['slot'], LocalInventoryItem>> = {};
+      const sortedLogs = [...userLogs].sort((a, b) =>
+        (b.created_at ?? '').localeCompare(a.created_at ?? '')
+      );
+      setWorkoutLogs(sortedLogs);
+
+      const bySlot = new Map<string, LocalInventoryItem>();
       for (const item of userItems) {
-        if (item.equipped && !slotMap[item.slot]) {
-          slotMap[item.slot] = item;
+        if (item.equipped) {
+          bySlot.set(item.slot, item);
         }
       }
-      setEquippedBySlot(slotMap);
-
-      const mergedTitles = Array.from(
-        new Set([
-          ...(profile.active_title ? [profile.active_title] : []),
-          ...STARTER_TITLES,
-        ])
-      );
-      setAvailableTitles(mergedTitles);
+      setEquippedGear(Array.from(bySlot.values()));
     }
-    void loadProfileDetails();
+
+    loadProfileDetails();
     return () => {
       active = false;
     };
-  }, [profile.id, profile.active_title]);
+  }, [profile.id]);
 
-  const handlePatch = async (patch: Partial<PlayerProfile>, label: string) => {
-    await updateProfile(patch);
-    setSavedNotice(label);
-    setTimeout(() => setSavedNotice(null), 1800);
+  const handleFieldUpdate = async (
+    key: string,
+    updates: Partial<PlayerProfile>
+  ) => {
+    setSavingField(key);
+    try {
+      await onUpdateProfile(updates);
+    } finally {
+      setSavingField(null);
+    }
   };
 
-  const activeClass = profile.avatar_class ?? 'knight';
-  const activeColor = profile.avatar_color ?? 'gold';
-  const activeTitle = profile.active_title ?? 'Novice Adventurer';
+  const activeAvatarClass: AvatarClass = profile.avatar_class ?? 'knight';
+  const activeAvatarColor: AvatarColor = profile.avatar_color ?? 'gold';
+  const activeTitle = profile.active_title || 'Novice Adventurer';
 
-  const equippedItems = Object.values(equippedBySlot).filter(
-    (item): item is LocalInventoryItem => Boolean(item)
+  const titles: string[] = [
+    'Novice Adventurer',
+    ...(activeTitle !== 'Novice Adventurer' ? [activeTitle] : []),
+  ];
+
+  const totalGearBonus = equippedGear.reduce(
+    (sum, item) => sum + (item.bonus_value || 0),
+    0
   );
 
-  // Aggregate bonuses by stat (e.g., "+12 ATK • +8 DEF")
-  const bonusTotals = equippedItems.reduce<Record<string, number>>((acc, item) => {
-    const key = item.bonus_stat.toUpperCase();
-    acc[key] = (acc[key] ?? 0) + item.bonus_value;
-    return acc;
-  }, {});
-
-  const bonusSummaryText =
-    Object.keys(bonusTotals).length > 0
-      ? Object.entries(bonusTotals)
-          .map(([stat, val]) => `+${val} ${stat}`)
-          .join(' • ')
-      : 'NO ACTIVE GEAR BONUSES';
+  const filteredLogs =
+    historyFilter === 'all'
+      ? workoutLogs
+      : workoutLogs.filter((entry) => entry.category === historyFilter);
 
   return (
-    <div className="min-h-full space-y-5 px-4 pb-28 pt-4 text-slate-100">
-      {/* Hero Banner Card */}
-      <div className="rpg-window p-4">
-        <div className="flex items-center gap-4">
-          <div className="flex h-24 w-24 shrink-0 items-center justify-center border-2 border-amber-300/70 bg-slate-950">
+    <div className="space-y-4">
+      {/* Hero Banner, Core Stats & Appearance */}
+      <div
+        data-tutorial="hero-appearance"
+        className="rpg-window space-y-4 p-4 text-slate-100"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center border-2 border-amber-300 bg-slate-950">
             <PixelHeroAvatar
-              avatarClass={activeClass}
-              avatarColor={activeColor}
-              className="h-20 w-20 animate-pixel-bob"
+              avatarClass={activeAvatarClass}
+              avatarColor={activeAvatarColor}
+              className="h-14 w-14 animate-pixel-bob"
             />
           </div>
 
           <div className="min-w-0 flex-1">
-            <div className="truncate font-pixel-title text-xs text-amber-300">
-              {profile.username}
+            <div className="flex items-center gap-2">
+              <h2 className="truncate font-pixel-title text-xs text-amber-200">
+                {profile.username.toUpperCase()}
+              </h2>
+              <span className="shrink-0 border border-amber-400/70 bg-amber-950 px-1.5 py-0.5 font-pixel-title text-[8px] text-amber-300">
+                LV.{profile.level}
+              </span>
             </div>
-            <div className="mt-1 flex items-center gap-1.5 text-base font-bold text-amber-100">
-              <Crown className="h-4 w-4 shrink-0 text-amber-300" />
+
+            <div className="mt-1 flex items-center gap-1.5 text-sm text-amber-300">
+              <Crown className="h-3.5 w-3.5 shrink-0" />
               <span className="truncate">{activeTitle}</span>
             </div>
-            <div className="mt-1.5 inline-block border border-emerald-400/50 bg-emerald-950/90 px-2 py-0.5 font-pixel-title text-[9px] text-emerald-300">
-              LEVEL {profile.level} • {activeClass.toUpperCase()}
+
+            <div className="mt-1 flex items-center gap-3 font-pixel-title text-[8px] text-slate-300">
+              <span>{workoutLogs.length} WORKOUTS</span>
+              <span>•</span>
+              <span>{Number(profile.total_distance_km || 0).toFixed(1)} KM</span>
             </div>
           </div>
         </div>
 
-        {savedNotice && (
-          <div className="mt-3 border border-emerald-400/60 bg-emerald-950/90 px-2.5 py-1 text-center font-pixel-title text-[8px] text-emerald-300">
-            {savedNotice}
-          </div>
-        )}
-      </div>
-
-      {/* Equipped Weapon, Armor & Trinket Loadout */}
-      <div className="rpg-window-steel space-y-3 p-4">
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
-            <Shield className="h-4 w-4" />
-            <span>EQUIPPED LOADOUT</span>
-          </div>
-          <span className="font-pixel-title text-[8px] text-emerald-300">
-            {bonusSummaryText}
-          </span>
-        </div>
-
-        <div className="space-y-2">
-          {GEAR_SLOTS.map(({ slot, label, emptyText }) => {
-            const equipped = equippedBySlot[slot];
-            return (
-              <div
-                key={slot}
-                className="flex items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2"
-              >
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <div className="flex h-9 w-9 shrink-0 items-center justify-center border border-slate-600 bg-slate-900">
-                    {slot === 'weapon' ? (
-                      <PixelSwordIcon className="h-5 w-5" />
-                    ) : (
-                      <PixelShieldIcon className="h-5 w-5" />
-                    )}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="font-pixel-title text-[8px] text-slate-400">
-                      {label}
-                    </div>
-                    <div className="truncate text-base font-bold text-white">
-                      {equipped ? equipped.item_name : emptyText}
-                    </div>
-                  </div>
-                </div>
-
-                {equipped ? (
-                  <span className="shrink-0 border border-emerald-400/50 bg-emerald-950/90 px-2 py-1 font-pixel-title text-[8px] text-emerald-300">
-                    +{equipped.bonus_value} {equipped.bonus_stat.toUpperCase()}
-                  </span>
-                ) : (
-                  <span className="shrink-0 font-pixel-title text-[8px] text-slate-500">
-                    —
-                  </span>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
-
-      {/* Appearance Customizer */}
-      <div data-tutorial="hero-appearance" className="rpg-window-steel space-y-3 p-4">
-        <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
-          <Sparkles className="h-4 w-4" />
-          <span>HERO APPEARANCE</span>
-        </div>
-
-        <div>
-          <div className="mb-1.5 font-pixel-title text-[8px] text-slate-300">CLASS SPRITE</div>
-          <div className="grid grid-cols-4 gap-1.5">
-            {AVATAR_CLASSES.map((cls) => (
-              <button
-                key={cls.id}
-                type="button"
-                onClick={() =>
-                  void handlePatch({ avatar_class: cls.id }, `CLASS: ${cls.label.toUpperCase()}`)
-                }
-                className={`border-2 py-2 font-pixel-title text-[8px] uppercase transition ${
-                  activeClass === cls.id
-                    ? 'border-amber-200 bg-amber-500 text-slate-950'
-                    : 'border-slate-600 bg-slate-950 text-slate-300'
-                }`}
-              >
-                {cls.label}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <div className="mb-1.5 font-pixel-title text-[8px] text-slate-300">ARMOR CREST COLOR</div>
-          <div className="grid grid-cols-5 gap-2">
-            {AVATAR_COLORS.map((col) => (
-              <button
-                key={col.id}
-                type="button"
-                onClick={() =>
-                  void handlePatch({ avatar_color: col.id }, `CREST: ${col.label.toUpperCase()}`)
-                }
-                aria-label={col.label}
-                className={`flex flex-col items-center gap-1 border-2 p-1.5 transition ${
-                  activeColor === col.id
-                    ? 'border-amber-300 bg-slate-800'
-                    : 'border-slate-700 bg-slate-950'
-                }`}
-              >
-                <span className={`h-4 w-4 border border-black ${col.swatch}`} />
-                <span className="text-[11px] font-bold text-slate-200">
-                  {col.label.split(' ')[0]}
-                </span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Full Attribute & Adventure Record */}
-      <div className="rpg-window-steel space-y-3 p-4">
-        <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
-          <Trophy className="h-4 w-4" />
-          <span>ATTRIBUTES & CHRONICLE</span>
-        </div>
-
+        {/* Core Stats Row */}
         <div className="grid grid-cols-5 gap-1.5 text-center">
-          {[
-            { label: 'HP', val: profile.hp_max, color: 'text-emerald-300' },
-            { label: 'ATK', val: profile.attack, color: 'text-rose-400' },
-            { label: 'DEF', val: profile.defense, color: 'text-amber-300' },
-            { label: 'SPD', val: profile.speed, color: 'text-sky-400' },
-            { label: 'STA', val: profile.stamina, color: 'text-purple-400' },
-          ].map((stat) => (
-            <div key={stat.label} className="border-2 border-slate-600 bg-slate-950 py-2">
-              <div className="font-pixel-title text-[8px] text-slate-400">{stat.label}</div>
-              <div className={`mt-1 font-pixel-title text-[10px] ${stat.color}`}>
+          {(
+            [
+              { label: 'ATK', val: profile.attack },
+              { label: 'DEF', val: profile.defense },
+              { label: 'STA', val: profile.stamina },
+              { label: 'SPD', val: profile.speed },
+              { label: 'HP', val: profile.hp_max },
+            ] as const
+          ).map((stat) => (
+            <div
+              key={stat.label}
+              className="border-2 border-slate-700 bg-slate-950 px-1 py-2"
+            >
+              <div className="font-pixel-title text-[7px] text-slate-400">
+                {stat.label}
+              </div>
+              <div className="mt-1 font-pixel-title text-[10px] text-white">
                 {stat.val}
               </div>
             </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5 pt-1">
-          <div className="flex items-center gap-2.5 border-2 border-slate-700 bg-slate-950 p-2.5">
-            <Compass className="h-5 w-5 shrink-0 text-emerald-400" />
-            <div>
-              <div className="font-pixel-title text-[8px] text-slate-400">DISTANCE</div>
-              <div className="font-pixel-title text-[10px] text-white">
-                {Number(profile.total_distance_km).toFixed(1)} KM
+        {/* Class Selector */}
+        <div>
+          <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+            HERO CLASS
+          </label>
+          <div className="grid grid-cols-4 gap-1.5">
+            {AVATAR_CLASSES.map((cls) => {
+              const selected = activeAvatarClass === cls.id;
+              return (
+                <button
+                  key={cls.id}
+                  type="button"
+                  disabled={savingField === 'avatar_class'}
+                  onClick={() =>
+                    handleFieldUpdate('avatar_class', { avatar_class: cls.id })
+                  }
+                  className={`border-2 py-2 font-pixel-title text-[8px] transition ${
+                    selected
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  {cls.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Armor Crest Color */}
+        <div>
+          <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+            ARMOR CREST COLOR
+          </label>
+          <div className="grid grid-cols-5 gap-1.5">
+            {AVATAR_COLORS.map((col) => {
+              const selected = activeAvatarColor === col.id;
+              return (
+                <button
+                  key={col.id}
+                  type="button"
+                  disabled={savingField === 'avatar_color'}
+                  onClick={() =>
+                    handleFieldUpdate('avatar_color', { avatar_color: col.id })
+                  }
+                  className={`flex flex-col items-center gap-1 border-2 py-1.5 font-pixel-title text-[7px] transition ${
+                    selected
+                      ? 'border-amber-200 bg-slate-800 text-amber-200'
+                      : 'border-slate-700 bg-slate-950 text-slate-300 hover:border-slate-500'
+                  }`}
+                >
+                  <span className={`h-3.5 w-3.5 border border-white/60 ${col.swatch}`} />
+                  <span>{col.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Equipped Loadout Summary */}
+      <div className="rpg-window-steel space-y-2.5 p-4">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
+            <Shield className="h-4 w-4" />
+            <span>EQUIPPED LOADOUT</span>
+          </div>
+          <span className="font-pixel-title text-[8px] text-emerald-300">
+            +{totalGearBonus} TOTAL BONUS
+          </span>
+        </div>
+
+        {equippedGear.length === 0 ? (
+          <div className="border-2 border-slate-700 bg-slate-950 px-3 py-3 text-base text-slate-400">
+            No gear equipped yet. Visit the GEAR tab to equip relics won in battle.
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-2">
+            {equippedGear.map((item) => (
+              <div
+                key={`${item.slot}-${item.local_id ?? item.item_name}`}
+                className="flex items-center justify-between border-2 border-slate-700 bg-slate-950 px-3 py-2"
+              >
+                <div className="flex min-w-0 items-center gap-2.5">
+                  {item.slot === 'weapon' ? (
+                    <PixelSwordIcon className="h-4 w-4 shrink-0 text-amber-300" />
+                  ) : (
+                    <PixelShieldIcon className="h-4 w-4 shrink-0 text-sky-300" />
+                  )}
+                  <div className="min-w-0">
+                    <div className="truncate text-base font-bold text-white">
+                      {item.item_name}
+                    </div>
+                    <div className="font-pixel-title text-[7px] uppercase text-slate-400">
+                      {item.slot} • {item.rarity}
+                    </div>
+                  </div>
+                </div>
+                <span className="shrink-0 font-pixel-title text-[8px] text-emerald-300">
+                  +{item.bonus_value} {item.bonus_stat.toUpperCase()}
+                </span>
               </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Recent Exercise Chronicle */}
+      <div className="rpg-window-steel space-y-3 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
+            <ScrollText className="h-4 w-4" />
+            <span>RECENT EXERCISES</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setHistoryFilter('all');
+              setHistoryOpen(true);
+            }}
+            className="flex items-center gap-0.5 border border-amber-300/60 bg-slate-900 px-2 py-1 font-pixel-title text-[8px] text-amber-200 hover:border-amber-200"
+          >
+            <span>ALL ({workoutLogs.length})</span>
+            <ChevronRight className="h-3 w-3" />
+          </button>
+        </div>
+
+        {workoutLogs.length === 0 ? (
+          <div className="border-2 border-slate-700 bg-slate-950 px-3 py-4 text-center text-base text-slate-400">
+            No exercises logged yet. Log a workout to record your first battle entry.
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {workoutLogs.slice(0, 5).map((entry, idx) => (
+              <div
+                key={entry.local_id ?? entry.remote_id ?? `${entry.created_at}-${idx}`}
+                className="flex items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2"
+              >
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-base font-bold text-white">
+                      {entry.exercise_name}
+                    </span>
+                    {entry.is_pr && (
+                      <span className="shrink-0 border border-amber-300/70 bg-amber-950/90 px-1.5 py-0.5 font-pixel-title text-[7px] text-amber-300">
+                        PR
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-0.5 text-sm text-slate-300">
+                    {formatEffortSummary(entry)}
+                  </div>
+                </div>
+
+                <div className="shrink-0 text-right">
+                  <div className="font-pixel-title text-[8px] text-emerald-300">
+                    +{entry.xp_earned} XP
+                  </div>
+                  <div className="mt-0.5 font-pixel-title text-[7px] text-slate-400">
+                    {formatLogDate(entry.created_at)}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Guild Titles & Training Focus */}
+      <div className="rpg-window-steel space-y-4 p-4">
+        <div>
+          <label className="mb-1.5 flex items-center gap-1.5 font-pixel-title text-[8px] text-amber-300">
+            <Trophy className="h-3.5 w-3.5" />
+            <span>ACTIVE GUILD TITLE</span>
+          </label>
+          <div className="flex flex-wrap gap-1.5">
+            {titles.map((title: string) => {
+              const active = activeTitle === title;
+              return (
+                <button
+                  key={title}
+                  type="button"
+                  disabled={savingField === 'active_title'}
+                  onClick={() =>
+                    handleFieldUpdate('active_title', { active_title: title })
+                  }
+                  className={`border-2 px-2.5 py-1.5 font-pixel-title text-[8px] transition ${
+                    active
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  {title.toUpperCase()}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div>
+          <label className="mb-1.5 flex items-center gap-1.5 font-pixel-title text-[8px] text-amber-300">
+            <Target className="h-3.5 w-3.5" />
+            <span>TRAINING FOCUS</span>
+          </label>
+          <div className="grid grid-cols-2 gap-2">
+            {FITNESS_GOALS.map((goal) => {
+              const active = profile.fitness_goal === goal.id;
+              return (
+                <button
+                  key={goal.id}
+                  type="button"
+                  disabled={savingField === 'fitness_goal'}
+                  onClick={() =>
+                    handleFieldUpdate('fitness_goal', { fitness_goal: goal.id })
+                  }
+                  className={`border-2 p-2.5 text-left transition ${
+                    active
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  <div className="font-pixel-title text-[8px]">{goal.label}</div>
+                  <div
+                    className={`mt-1 text-sm leading-tight ${
+                      active ? 'text-slate-900' : 'text-slate-400'
+                    }`}
+                  >
+                    {goal.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Tutorial Replay & Sign Out */}
+      <div className="space-y-2.5 pt-1">
+        <button
+          type="button"
+          onClick={onRestartTutorial}
+          className="rpg-btn-blue flex w-full items-center justify-center gap-2 py-3 text-[9px]"
+        >
+          <Compass className="h-4 w-4" />
+          <span>REPLAY REALM TUTORIAL</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={onSignOut}
+          className="flex w-full items-center justify-center gap-2 border-2 border-rose-500/70 bg-rose-950/60 py-3 font-pixel-title text-[9px] text-rose-200 hover:bg-rose-900/70"
+        >
+          <LogOut className="h-4 w-4" />
+          <span>SIGN OUT OF REALM</span>
+        </button>
+      </div>
+
+      {/* Full Exercise History Modal */}
+      {historyOpen && (
+        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/90 sm:items-center">
+          <div
+            className="rpg-window flex max-h-[85vh] w-full max-w-md flex-col p-4 text-slate-100"
+            style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+          >
+            <div className="mb-3 flex items-center justify-between gap-2 border-b-2 border-slate-700 pb-2.5">
+              <div className="flex items-center gap-2">
+                <Flame className="h-4 w-4 text-amber-300" />
+                <h3 className="font-pixel-title text-[10px] text-amber-300">
+                  FULL EXERCISE LOG ({filteredLogs.length})
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setHistoryOpen(false)}
+                aria-label="Close exercise history"
+                className="border border-slate-500 bg-slate-900 px-2 py-1 font-pixel-title text-[8px] text-slate-200 hover:text-white"
+              >
+                CLOSE <X className="inline h-3 w-3" />
+              </button>
+            </div>
+
+            {/* Category Filter Pills */}
+            <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+              {CATEGORY_FILTERS.map((pill) => (
+                <button
+                  key={pill.id}
+                  type="button"
+                  onClick={() => setHistoryFilter(pill.id)}
+                  className={`shrink-0 border-2 px-2.5 py-1 font-pixel-title text-[8px] ${
+                    historyFilter === pill.id
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-300'
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Scrollable All-Time Entries */}
+            <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
+              {filteredLogs.length === 0 ? (
+                <div className="border-2 border-slate-700 bg-slate-950 px-3 py-6 text-center text-base text-slate-400">
+                  No exercises match this category yet.
+                </div>
+              ) : (
+                filteredLogs.map((entry, idx) => (
+                  <div
+                    key={entry.local_id ?? entry.remote_id ?? `${entry.created_at}-${idx}`}
+                    className="border-2 border-slate-700 bg-slate-950 p-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-base font-bold text-white">
+                            {entry.exercise_name}
+                          </span>
+                          {entry.is_pr && (
+                            <span className="border border-amber-300/70 bg-amber-950/90 px-1.5 py-0.5 font-pixel-title text-[7px] text-amber-300">
+                              PR
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 font-pixel-title text-[7px] uppercase text-amber-200/80">
+                          {entry.category.replace('_', ' ')} • {formatLogDate(entry.created_at)}
+                        </div>
+                      </div>
+
+                      <div className="text-right font-pixel-title text-[8px] text-emerald-300">
+                        +{entry.xp_earned} XP
+                      </div>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-1.5 text-sm text-slate-300">
+                      <span>{formatEffortSummary(entry)}</span>
+                      {entry.damage_dealt > 0 && (
+                        <span className="font-pixel-title text-[8px] text-rose-300">
+                          {entry.damage_dealt} DMG
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </div>
-          <div className="flex items-center gap-2.5 border-2 border-slate-700 bg-slate-950 p-2.5">
-            <Trophy className="h-5 w-5 shrink-0 text-amber-400" />
-            <div>
-              <div className="font-pixel-title text-[8px] text-slate-400">QUEST SETS</div>
-              <div className="font-pixel-title text-[10px] text-white">
-                {totalWorkouts} LOGGED
-              </div>
-            </div>
-          </div>
         </div>
-      </div>
-
-      {/* Title Selector */}
-      <div className="rpg-window-steel space-y-2.5 p-4">
-        <label
-          htmlFor="title-select"
-          className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300"
-        >
-          <Crown className="h-4 w-4" />
-          <span>EQUIPPED GUILD TITLE</span>
-        </label>
-        <select
-          id="title-select"
-          value={activeTitle}
-          onChange={(e) =>
-            void handlePatch({ active_title: e.target.value }, 'GUILD TITLE UPDATED')
-          }
-          className="w-full border-2 border-slate-500 bg-slate-950 px-3 py-2 text-lg font-bold text-amber-200 focus:border-amber-400 focus:outline-none"
-        >
-          {availableTitles.map((title) => (
-            <option key={title} value={title}>
-              {title}
-            </option>
-          ))}
-        </select>
-      </div>
-
-      {/* Primary Fitness Goal Switcher */}
-      <div className="rpg-window-steel space-y-2.5 p-4">
-        <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-300">
-          <Target className="h-4 w-4" />
-          <span>PRIMARY FITNESS FOCUS</span>
-        </div>
-        <div className="grid grid-cols-1 gap-2">
-          {GOAL_OPTIONS.map((opt) => (
-            <button
-              key={opt.value}
-              type="button"
-              onClick={() =>
-                void handlePatch({ fitness_goal: opt.value }, 'FITNESS FOCUS UPDATED')
-              }
-              className={`border-2 px-3 py-2 text-left transition ${
-                profile.fitness_goal === opt.value
-                  ? 'border-amber-300 bg-amber-500/20 text-white'
-                  : 'border-slate-700 bg-slate-950 text-slate-400'
-              }`}
-            >
-              <div className="font-pixel-title text-[9px] text-amber-200">{opt.label}</div>
-              <div className="mt-0.5 text-base text-slate-300">{opt.bonusNote}</div>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Replay Guided Tutorial */}
-      <button
-        type="button"
-        onClick={onReplayTutorial}
-        className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-3.5"
-      >
-        <Sparkles className="h-4 w-4" />
-        <span>REPLAY REALM TUTORIAL</span>
-      </button>
-
-      {/* Sign Out */}
-      <button
-        type="button"
-        onClick={() => void onSignOut()}
-        className="rpg-btn-crimson flex w-full items-center justify-center gap-2 py-3.5"
-      >
-        <LogOut className="h-4 w-4" />
-        <span>LEAVE REALM (SIGN OUT)</span>
-      </button>
+      )}
     </div>
   );
 };
