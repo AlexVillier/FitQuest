@@ -125,6 +125,7 @@ export function App() {
 
       <WorkoutLoggerModal
         isOpen={loggerOpen}
+        userId={profile.id}
         onClose={() => setLoggerOpen(false)}
         onSubmit={handleLogWorkout}
         loading={logging}

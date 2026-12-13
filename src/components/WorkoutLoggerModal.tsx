@@ -1,11 +1,18 @@
-import React, { useState } from 'react';
-import { X, Trophy, Sparkles, Compass } from 'lucide-react';
-import type { ExerciseCategory } from '../db/fitquestDb';
+import React, { useCallback, useEffect, useState } from 'react';
+import { X, Trophy, Sparkles, Compass, Plus, ListFilter, Trash2 } from 'lucide-react';
+import type { ExerciseCategory, LocalExercisePreset } from '../db/fitquestDb';
 import type { CombatOutcome, LogWorkoutParams } from '../hooks/useWorkoutLogger';
+import {
+  deleteExercisePreset,
+  getCategoryPresets,
+  syncExercisePresets,
+  upsertExercisePreset,
+} from '../lib/exercisePresets';
 import { PixelSwordIcon } from './PixelArt';
 
 interface WorkoutLoggerModalProps {
   isOpen: boolean;
+  userId?: string;
   onClose: () => void;
   onSubmit: (params: LogWorkoutParams) => Promise<CombatOutcome | null>;
   loading: boolean;
@@ -59,6 +66,7 @@ const CATEGORIES: {
 
 export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   isOpen,
+  userId = 'default_user',
   onClose,
   onSubmit,
   loading,
@@ -66,20 +74,92 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   onClearOutcome,
 }) => {
   const [category, setCategory] = useState<ExerciseCategory>('upper');
+  const [presets, setPresets] = useState<LocalExercisePreset[]>([]);
+  const [isNewMode, setIsNewMode] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const [presetPendingDelete, setPresetPendingDelete] =
+    useState<LocalExercisePreset | null>(null);
+  const [deletingPreset, setDeletingPreset] = useState(false);
+
   const [exerciseName, setExerciseName] = useState('Bench Press');
   const [weightOrIntensity, setWeightOrIntensity] = useState('135');
   const [repsOrMinutes, setRepsOrMinutes] = useState('10');
   const [distanceKm, setDistanceKm] = useState('');
 
+  const applyPresetToForm = useCallback((preset: LocalExercisePreset) => {
+    setIsNewMode(false);
+    setExerciseName(preset.exercise_name);
+    setWeightOrIntensity(String(preset.weight_or_intensity || 1));
+    setRepsOrMinutes(String(preset.reps_or_minutes || 1));
+    setDistanceKm(preset.distance_km > 0 ? String(preset.distance_km) : '');
+  }, []);
+
+  const refreshPresets = useCallback(
+    async (targetCategory: ExerciseCategory, autofillFirst = false) => {
+      try {
+        await syncExercisePresets(userId);
+        const list = await getCategoryPresets(userId, targetCategory);
+        setPresets(list);
+        if (autofillFirst && list[0]) {
+          applyPresetToForm(list[0]);
+        }
+        return list;
+      } catch {
+        return [];
+      }
+    },
+    [userId, applyPresetToForm]
+  );
+
+  // All hooks must stay above the early return so hook order never changes
+  useEffect(() => {
+    if (!isOpen) return;
+    void refreshPresets(category, true);
+  }, [isOpen, category, refreshPresets]);
+
   if (!isOpen) return null;
 
   const activeCategory = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[0];
   const isCardio = category === 'cardio';
+  const topFivePresets = presets.slice(0, 5);
+  const recordsBroken = Array.isArray(outcome?.recordsBroken)
+    ? outcome.recordsBroken
+    : [];
 
   const handleCategoryChange = (next: ExerciseCategory) => {
     setCategory(next);
+    setIsNewMode(false);
     const found = CATEGORIES.find((c) => c.id === next);
     if (found?.presets[0]) setExerciseName(found.presets[0]);
+  };
+
+  const handleSelectNew = () => {
+    setIsNewMode(true);
+    setExerciseName('');
+    setWeightOrIntensity(isCardio ? '6' : '95');
+    setRepsOrMinutes(isCardio ? '20' : '10');
+    setDistanceKm('');
+  };
+
+  const handleRequestDeletePreset = (
+    e: React.MouseEvent,
+    preset: LocalExercisePreset
+  ) => {
+    e.stopPropagation();
+    if (!preset.is_custom) return;
+    setPresetPendingDelete(preset);
+  };
+
+  const handleConfirmDeletePreset = async () => {
+    if (!presetPendingDelete || !presetPendingDelete.is_custom) return;
+    setDeletingPreset(true);
+    try {
+      await deleteExercisePreset(presetPendingDelete);
+      await refreshPresets(category, false);
+      setPresetPendingDelete(null);
+    } finally {
+      setDeletingPreset(false);
+    }
   };
 
   const handleFormSubmit = async (e: React.FormEvent) => {
@@ -88,18 +168,39 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
     const b = Math.max(1, Number(repsOrMinutes) || 1);
     const effortScore = a * b;
     const dist = Math.max(0, Number(distanceKm) || 0);
+    const finalName =
+      exerciseName.trim() || presets[0]?.exercise_name || activeCategory.presets[0];
+
+    try {
+      await upsertExercisePreset({
+        userId,
+        category,
+        exerciseName: finalName,
+        weightOrIntensity: a,
+        repsOrMinutes: b,
+        distanceKm: dist,
+        isCustom: isNewMode ? true : undefined,
+      });
+      setIsNewMode(false);
+      await refreshPresets(category, false);
+    } catch {
+      // Do not block workout logging if preset persistence fails
+    }
 
     await onSubmit({
-      exerciseName: exerciseName.trim() || activeCategory.presets[0],
+      exerciseName: finalName,
       category,
       volumeOrDuration: effortScore,
       distanceKm: dist,
       weight: isCardio ? null : a,
-      reps: isCardio ? null : b,
+      reps: b,
     });
   };
 
   const handleClose = () => {
+    setPresetPendingDelete(null);
+    setMoreOpen(false);
+    setIsNewMode(false);
     onClearOutcome();
     onClose();
   };
@@ -134,9 +235,9 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                     <Trophy className="h-4 w-4 shrink-0" />
                     <span>NEW PERSONAL BEST! (+35% DMG &amp; XP)</span>
                   </div>
-                  {outcome.recordsBroken.length > 0 && (
+                  {recordsBroken.length > 0 && (
                     <div className="mt-1 font-pixel-title text-[7px] text-emerald-900">
-                      {outcome.recordsBroken.join(' • ')}
+                      {recordsBroken.join(' • ')}
                     </div>
                   )}
                 </div>
@@ -239,22 +340,64 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                 ))}
               </div>
 
-              {/* Quick Presets */}
-              <div className="flex flex-wrap gap-1.5">
-                {activeCategory.presets.map((preset) => (
+              {/* Quick Selector: "New" + Most Recent 5 + "More" */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-pixel-title text-[8px] text-amber-200">
+                    QUICK PRESETS (RECENT 5)
+                  </span>
+                  {isNewMode && (
+                    <span className="font-pixel-title text-[7px] text-emerald-300">
+                      CREATING NEW PRESET
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
                   <button
-                    key={preset}
                     type="button"
-                    onClick={() => setExerciseName(preset)}
-                    className={`border px-2.5 py-0.5 text-base font-bold ${
-                      exerciseName === preset
-                        ? 'border-sky-300 bg-sky-900/70 text-sky-200'
-                        : 'border-slate-700 bg-slate-950 text-slate-400'
+                    onClick={handleSelectNew}
+                    className={`inline-flex shrink-0 items-center gap-1 border px-2.5 py-0.5 text-base font-bold transition ${
+                      isNewMode
+                        ? 'border-emerald-300 bg-emerald-500 text-slate-950'
+                        : 'border-emerald-400/70 bg-emerald-950/70 text-emerald-200 hover:border-emerald-300'
                     }`}
                   >
-                    {preset}
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>New</span>
                   </button>
-                ))}
+
+                  {topFivePresets.map((preset) => {
+                    const isSelected =
+                      !isNewMode &&
+                      exerciseName.trim().toLowerCase() ===
+                        preset.exercise_name.trim().toLowerCase();
+
+                    return (
+                      <button
+                        key={preset.local_id ?? preset.exercise_name}
+                        type="button"
+                        onClick={() => applyPresetToForm(preset)}
+                        className={`shrink-0 border px-2.5 py-0.5 text-base font-bold transition ${
+                          isSelected
+                            ? 'border-sky-300 bg-sky-900/70 text-sky-200'
+                            : 'border-slate-700 bg-slate-950 text-slate-400 hover:border-slate-500'
+                        }`}
+                      >
+                        {preset.exercise_name}
+                      </button>
+                    );
+                  })}
+
+                  <button
+                    type="button"
+                    onClick={() => setMoreOpen(true)}
+                    className="inline-flex shrink-0 items-center gap-1 border border-amber-300/60 bg-slate-900 px-2.5 py-0.5 text-base font-bold text-amber-200 hover:border-amber-200"
+                  >
+                    <ListFilter className="h-3.5 w-3.5" />
+                    <span>More ({presets.length})</span>
+                  </button>
+                </div>
               </div>
 
               <div>
@@ -329,6 +472,145 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
               </button>
             </div>
           </form>
+        )}
+
+        {/* Full Preset List ("More") Modal */}
+        {moreOpen && (
+          <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/90 sm:items-center">
+            <div
+              className="rpg-window flex max-h-[75vh] w-full max-w-md flex-col p-4 text-slate-100"
+              style={{ paddingBottom: 'calc(1rem + env(safe-area-inset-bottom))' }}
+            >
+              <div className="mb-3 flex shrink-0 items-center justify-between border-b-2 border-slate-700 pb-2.5">
+                <h3 className="font-pixel-title text-[10px] text-amber-300">
+                  {activeCategory.label.toUpperCase()} PRESETS ({presets.length})
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen(false)}
+                  className="border border-slate-500 bg-slate-900 px-2 py-1 font-pixel-title text-[8px] text-slate-200 hover:text-white"
+                >
+                  CLOSE <X className="inline h-3 w-3" />
+                </button>
+              </div>
+
+              <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
+                {presets.map((preset, idx) => (
+                  <div
+                    key={preset.local_id ?? `${preset.exercise_name}-${idx}`}
+                    onClick={() => {
+                      applyPresetToForm(preset);
+                      setMoreOpen(false);
+                    }}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        applyPresetToForm(preset);
+                        setMoreOpen(false);
+                      }
+                    }}
+                    className="flex w-full cursor-pointer items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2.5 text-left hover:border-amber-300"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate text-base font-bold text-white">
+                          {preset.exercise_name}
+                        </span>
+                        {preset.is_custom && (
+                          <span className="shrink-0 border border-emerald-400/60 bg-emerald-950 px-1.5 py-0.5 font-pixel-title text-[7px] text-emerald-300">
+                            CUSTOM
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-sm text-slate-300">
+                        {isCardio
+                          ? `INT ${preset.weight_or_intensity}/10 • ${preset.reps_or_minutes} MIN`
+                          : `${preset.weight_or_intensity} LBS/KG • ${preset.reps_or_minutes} REPS`}
+                        {preset.distance_km > 0 ? ` • ${preset.distance_km} KM` : ''}
+                      </div>
+                    </div>
+
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="font-pixel-title text-[8px] text-amber-300">
+                        SELECT
+                      </span>
+                      {preset.is_custom && (
+                        <button
+                          type="button"
+                          onClick={(e) => handleRequestDeletePreset(e, preset)}
+                          aria-label={`Delete custom preset ${preset.exercise_name}`}
+                          className="border border-rose-500/70 bg-rose-950/70 p-1.5 text-rose-200 hover:border-rose-400 hover:bg-rose-900/80"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Delete Preset Confirmation Modal */}
+        {presetPendingDelete && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/90 px-4">
+            <div className="rpg-window w-full max-w-sm space-y-4 p-4 text-slate-100">
+              <div className="flex items-center justify-between border-b-2 border-slate-700 pb-2">
+                <h3 className="font-pixel-title text-[10px] text-rose-300">
+                  DELETE PRESET?
+                </h3>
+                <button
+                  type="button"
+                  disabled={deletingPreset}
+                  onClick={() => setPresetPendingDelete(null)}
+                  className="border border-slate-500 bg-slate-900 p-1 text-slate-300 hover:text-white disabled:opacity-50"
+                  aria-label="Cancel delete"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <p className="text-base text-slate-200">
+                  Remove custom preset{' '}
+                  <span className="font-bold text-white">
+                    {presetPendingDelete.exercise_name}
+                  </span>
+                  ?
+                </p>
+                <p className="text-sm text-slate-400">
+                  {isCardio
+                    ? `INT ${presetPendingDelete.weight_or_intensity}/10 • ${presetPendingDelete.reps_or_minutes} MIN`
+                    : `${presetPendingDelete.weight_or_intensity} LBS/KG • ${presetPendingDelete.reps_or_minutes} REPS`}
+                  {presetPendingDelete.distance_km > 0
+                    ? ` • ${presetPendingDelete.distance_km} KM`
+                    : ''}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 pt-1">
+                <button
+                  type="button"
+                  disabled={deletingPreset}
+                  onClick={() => setPresetPendingDelete(null)}
+                  className="border-2 border-slate-600 bg-slate-900 py-2.5 font-pixel-title text-[8px] text-slate-200 hover:border-slate-400 disabled:opacity-50"
+                >
+                  CANCEL
+                </button>
+                <button
+                  type="button"
+                  disabled={deletingPreset}
+                  onClick={() => void handleConfirmDeletePreset()}
+                  className="border-2 border-rose-400 bg-rose-700 py-2.5 font-pixel-title text-[8px] text-white hover:bg-rose-600 disabled:opacity-50"
+                >
+                  {deletingPreset ? 'DELETING...' : 'DELETE'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </div>
     </div>

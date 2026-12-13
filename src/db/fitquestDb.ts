@@ -87,21 +87,38 @@ export interface LocalWeeklyChallenge {
   reward_claimed?: number; // 0 = unclaimed, 1 = claimed locally
 }
 
+export interface LocalExercisePreset {
+  local_id?: number;
+  remote_id?: string;
+  user_id: string;
+  exercise_name: string;
+  category: ExerciseCategory;
+  weight_or_intensity: number;
+  reps_or_minutes: number;
+  distance_km: number;
+  is_custom?: boolean;
+  last_used_at: string;
+  created_at: string;
+  synced: number;
+}
+
 class FitQuestDatabase extends Dexie {
   profiles!: Table<PlayerProfile, string>;
   pendingSyncs!: Table<PendingProfileSync, number>;
   workoutLogs!: Table<LocalWorkoutLog, number>;
   inventory!: Table<LocalInventoryItem, number>;
   weeklyChallenges!: Table<LocalWeeklyChallenge, string>;
+  exercisePresets!: Table<LocalExercisePreset, number>;
 
   constructor() {
     super('FitQuestDB');
-    this.version(4).stores({
+    this.version(5).stores({
       profiles: 'id, username',
       pendingSyncs: '++id, user_id, created_at',
       workoutLogs: '++local_id, user_id, exercise_name, synced, created_at',
       inventory: '++local_id, user_id, equipped, synced',
       weeklyChallenges: 'id, player_1_id, player_2_id, status, synced',
+      exercisePresets: '++local_id, user_id, category, last_used_at, synced',
     });
   }
 }

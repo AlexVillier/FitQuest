@@ -18,6 +18,7 @@ import {
 } from '../lib/rpgProgression';
 import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
 import { claimWeeklyChallengeVictory, type WeeklyVictoryReward } from '../lib/weeklyReward';
+import { syncExercisePresets } from '../lib/exercisePresets';
 
 export interface LogWorkoutParams {
   exerciseName: string;
@@ -128,6 +129,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
       }
 
       await pullRemoteWorkoutLogs(profile.id);
+      await syncExercisePresets(profile.id);
     } finally {
       setSyncingLogs(false);
     }
