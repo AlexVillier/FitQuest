@@ -272,7 +272,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       : workoutLogs.filter((entry) => entry.category === historyFilter);
 
   return (
-    <div className="space-y-4">
+    <div
+      className="space-y-4 px-4 pt-4 pb-28 scroll-pb-28"
+      style={{
+        paddingBottom: 'calc(7rem + env(safe-area-inset-bottom))',
+        scrollPaddingBottom: 'calc(7rem + env(safe-area-inset-bottom))',
+      }}
+    >
       {/* Hero Banner, Core Stats & Appearance */}
       <div
         data-tutorial="hero-appearance"
@@ -583,7 +589,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <button
           type="button"
           onClick={onRestartTutorial}
-          className="rpg-btn-blue flex w-full items-center justify-center gap-2 py-3 text-[9px]"
+          className="rpg-btn-gold flex w-full items-center justify-center gap-2 py-3 text-[9px]"
         >
           <Compass className="h-4 w-4" />
           <span>REPLAY REALM TUTORIAL</span>
@@ -592,7 +598,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         <button
           type="button"
           onClick={onSignOut}
-          className="flex w-full items-center justify-center gap-2 border-2 border-rose-500/70 bg-rose-950/60 py-3 font-pixel-title text-[9px] text-rose-200 hover:bg-rose-900/70"
+          className="flex w-full items-center justify-center gap-2 border-2 border-rose-500/70 bg-rose-950/60 py-3 font-pixel-title text-[9px] text-rose-200 transition-all duration-75 hover:bg-rose-900/70 active:translate-y-0.5 active:border-rose-400 active:bg-rose-950/90 active:shadow-inner"
         >
           <LogOut className="h-4 w-4" />
           <span>SIGN OUT OF REALM</span>
