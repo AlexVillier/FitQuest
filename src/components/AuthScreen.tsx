@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Mail, Lock, User, Target } from 'lucide-react';
 import type { FitnessGoal } from '../db/fitquestDb';
-import { PixelSwordIcon } from './PixelArt';
 
 interface AuthScreenProps {
   onSignIn: (email: string, password: string) => Promise<void>;
@@ -35,6 +34,8 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
   const [fitnessGoal, setFitnessGoal] = useState<FitnessGoal>('wellness');
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
 
+  const logoSrc = `${import.meta.env.BASE_URL}logo.png`;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setInfoMessage(null);
@@ -67,10 +68,13 @@ export const AuthScreen: React.FC<AuthScreenProps> = ({
       }}
     >
       <div className="mb-6 text-center">
-        <div className="rpg-window mx-auto mb-3 flex h-16 w-16 items-center justify-center">
-          <PixelSwordIcon className="h-9 w-9 animate-pixel-bob" />
-        </div>
-        <h1 className="font-pixel-title text-lg text-amber-300">FITQUEST</h1>
+        <img
+          src={logoSrc}
+          alt="FitQuest — Fitness RPG"
+          draggable={false}
+          className="mx-auto h-auto w-56 select-none drop-shadow-[0_6px_14px_rgba(254,181,1,0.22)] sm:w-64"
+          style={{ imageRendering: 'pixelated' }}
+        />
         <p className="mt-2 text-lg text-slate-200">
           Turn every workout into XP, boss damage, and loot
         </p>
