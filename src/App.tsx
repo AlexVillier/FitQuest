@@ -59,8 +59,21 @@ export function App() {
 
   if (loading) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#0c0a18] font-pixel-title text-xs text-amber-300">
-        LOADING FITQUEST...
+      <div
+        className="flex min-h-screen flex-col items-center justify-center gap-4 bg-[#0c0a18] px-5 text-center font-pixel-title text-xs text-amber-300"
+        style={{
+          paddingTop: 'calc(1.5rem + env(safe-area-inset-top))',
+          paddingBottom: 'calc(1.5rem + env(safe-area-inset-bottom))',
+        }}
+      >
+        <img
+          src={`${import.meta.env.BASE_URL}logo.png`}
+          alt="FitQuest — Fitness RPG"
+          draggable={false}
+          className="h-auto w-48 select-none drop-shadow-[0_6px_14px_rgba(254,181,1,0.22)] sm:w-56"
+          style={{ imageRendering: 'pixelated' }}
+        />
+        <span>LOADING FITQUEST...</span>
       </div>
     );
   }
@@ -77,7 +90,7 @@ export function App() {
       style={{ paddingTop: 'env(safe-area-inset-top)' }}
     >
       {counterAttackAlert?.triggered && (
-        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rpg-window mx-4 mt-3 flex items-center justify-between gap-3 p-3.5 px-4 py-3 text-xs text-rose-100">
+        <div className="mx-4 mt-3 flex items-center justify-between gap-3 rpg-window p-3.5 px-4 py-3 text-xs text-rose-100">
           <div>
             <div className="font-extrabold text-rose-300">
               {profile.enemy_name} Counter-Attacked! ({counterAttackAlert.missedWindows}d idle)
