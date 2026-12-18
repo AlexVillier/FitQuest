@@ -12,6 +12,7 @@ import { WeeklyVictoryModal } from './components/WeeklyVictoryModal';
 import { ProfileScreen } from './components/ProfileScreen';
 import { useTutorial } from './hooks/useTutorial';
 import { TutorialOverlay } from './components/TutorialOverlay';
+import { PwaInstallModal } from './components/PwaInstallModal';
 
 export function App() {
   const {
@@ -161,6 +162,8 @@ export function App() {
         onPrev={tutorial.prevStep}
         onSkip={tutorial.skipTutorial}
       />
+
+      <PwaInstallModal suppressed={tutorial.isOpen} />
 
       <BottomTabBar
         activeTab={activeTab}
