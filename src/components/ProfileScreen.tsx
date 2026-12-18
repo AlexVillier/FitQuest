@@ -23,6 +23,15 @@ import {
 } from '../db/fitquestDb';
 import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
 import {
+  formatDistance,
+  formatWeight,
+  getUnitPreferences,
+  kmToDisplay,
+  setUnitPreferences,
+  UNIT_PREFS_CHANGE_EVENT,
+  type UnitPreferences,
+} from '../lib/units';
+import {
   PixelHeroAvatar,
   PixelShieldIcon,
   PixelSwordIcon,
@@ -103,7 +112,7 @@ function formatLogDate(isoOrDate?: string): string {
   });
 }
 
-function formatEffortSummary(entry: LocalWorkoutLog): string {
+function formatEffortSummary(entry: LocalWorkoutLog, units: UnitPreferences): string {
   const parts: string[] = [];
 
   if (entry.category === 'cardio') {
@@ -115,15 +124,15 @@ function formatEffortSummary(entry: LocalWorkoutLog): string {
       parts.push(`${mins} MIN`);
     }
     if (entry.distance_km > 0) {
-      const dist = Number(entry.distance_km);
-      parts.push(`${dist.toFixed(1)} KM`);
-      if (mins > 0) {
-        parts.push(`${(mins / dist).toFixed(2)} MIN/KM`);
+      const dist = kmToDisplay(Number(entry.distance_km), units.distanceUnit);
+      parts.push(`${dist.toFixed(1)} ${units.distanceUnit.toUpperCase()}`);
+      if (mins > 0 && dist > 0) {
+        parts.push(`${(mins / dist).toFixed(2)} MIN/${units.distanceUnit.toUpperCase()}`);
       }
     }
   } else {
     if (typeof entry.weight === 'number' && entry.weight > 0) {
-      parts.push(`${entry.weight} LBS`);
+      parts.push(formatWeight(entry.weight, units.weightUnit, 1));
     }
     if (typeof entry.reps === 'number' && entry.reps > 0) {
       parts.push(`${entry.reps} REPS`);
@@ -132,7 +141,7 @@ function formatEffortSummary(entry: LocalWorkoutLog): string {
       parts.push(`${entry.volume_or_duration} TOTAL`);
     }
     if (entry.distance_km > 0) {
-      parts.push(`${Number(entry.distance_km).toFixed(1)} KM`);
+      parts.push(formatDistance(Number(entry.distance_km), units.distanceUnit, 1));
     }
   }
 
@@ -233,6 +242,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
     hair_style?: HeroHairStyle;
   };
 
+  const [unitPrefs, setUnitPrefs] = useState<UnitPreferences>(() => getUnitPreferences());
   const [equippedGear, setEquippedGear] = useState<LocalInventoryItem[]>([]);
   const [workoutLogs, setWorkoutLogs] = useState<LocalWorkoutLog[]>([]);
   const [savingField, setSavingField] = useState<string | null>(null);
@@ -241,6 +251,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   const [bodyType, setBodyType] = useState<HeroBodyType>(extProfile.body_type ?? 'male');
   const [skinTone, setSkinTone] = useState<HeroSkinTone>(extProfile.skin_tone ?? 'warm_fair');
   const [hairStyle, setHairStyle] = useState<HeroHairStyle>(extProfile.hair_style ?? 'crested');
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<UnitPreferences>).detail;
+      if (detail) setUnitPrefs(detail);
+    };
+    window.addEventListener(UNIT_PREFS_CHANGE_EVENT, onChange);
+    return () => window.removeEventListener(UNIT_PREFS_CHANGE_EVENT, onChange);
+  }, []);
 
   useEffect(() => {
     setBodyType(extProfile.body_type ?? 'male');
@@ -387,7 +406,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <div className="mt-1 flex items-center gap-3 font-pixel-title text-[8px] text-slate-300">
               <span>{workoutLogs.length} WORKOUTS</span>
               <span>•</span>
-              <span>{Number(profile.total_distance_km || 0).toFixed(1)} KM</span>
+              <span>
+                {formatDistance(
+                  Number(profile.total_distance_km || 0),
+                  unitPrefs.distanceUnit,
+                  1
+                )}
+              </span>
             </div>
           </div>
         </div>
@@ -661,7 +686,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       )}
                     </div>
                     <div className="mt-0.5 text-sm text-slate-300">
-                      {formatEffortSummary(entry)}
+                      {formatEffortSummary(entry, unitPrefs)}
                     </div>
                   </div>
 
@@ -680,8 +705,68 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
         )}
       </div>
 
-      {/* Guild Titles & Training Focus */}
+      {/* Guild Titles, Units & Training Focus */}
       <div className="rpg-window-steel space-y-4 p-4">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+              WEIGHT UNIT
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(['lbs', 'kg'] as const).map((u) => {
+                const active = unitPrefs.weightUnit === u;
+                return (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...unitPrefs, weightUnit: u };
+                      setUnitPrefs(next);
+                      setUnitPreferences(next);
+                    }}
+                    className={`border-2 py-2 font-pixel-title text-[8px] transition ${
+                      active
+                        ? 'border-amber-200 bg-amber-500 text-slate-950'
+                        : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                    }`}
+                  >
+                    {u.toUpperCase()}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+              DISTANCE UNIT
+            </label>
+            <div className="grid grid-cols-2 gap-1.5">
+              {(['mi', 'km'] as const).map((u) => {
+                const active = unitPrefs.distanceUnit === u;
+                return (
+                  <button
+                    key={u}
+                    type="button"
+                    onClick={() => {
+                      const next = { ...unitPrefs, distanceUnit: u };
+                      setUnitPrefs(next);
+                      setUnitPreferences(next);
+                    }}
+                    className={`border-2 py-2 font-pixel-title text-[8px] transition ${
+                      active
+                        ? 'border-amber-200 bg-amber-500 text-slate-950'
+                        : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                    }`}
+                  >
+                    {u.toUpperCase()}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
         <div>
           <label className="mb-1.5 flex items-center gap-1.5 font-pixel-title text-[8px] text-amber-300">
             <Trophy className="h-3.5 w-3.5" />
@@ -851,7 +936,7 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                       </div>
 
                       <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-slate-800 pt-1.5 text-sm text-slate-300">
-                        <span>{formatEffortSummary(entry)}</span>
+                        <span>{formatEffortSummary(entry, unitPrefs)}</span>
                         {entry.damage_dealt > 0 && (
                           <span className="font-pixel-title text-[8px] text-rose-300">
                             {entry.damage_dealt} DMG

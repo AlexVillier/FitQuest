@@ -19,6 +19,12 @@ import {
 import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
 import { claimWeeklyChallengeVictory, type WeeklyVictoryReward } from '../lib/weeklyReward';
 import { syncExercisePresets } from '../lib/exercisePresets';
+import {
+  displayToKm,
+  displayToLbs,
+  getUnitPreferences,
+  type UnitPreferences,
+} from '../lib/units';
 
 export interface LogWorkoutParams {
   exerciseName: string;
@@ -27,6 +33,7 @@ export interface LogWorkoutParams {
   distanceKm?: number;
   weight?: number | null;
   reps?: number | null;
+  inputUnits?: UnitPreferences;
 }
 
 export interface CombatOutcome {
@@ -166,30 +173,51 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
       distanceKm = 0,
       weight,
       reps,
+      inputUnits,
     }: LogWorkoutParams): Promise<CombatOutcome | null> => {
       if (!profile) return null;
       setLogging(true);
 
       try {
+        const prefs = inputUnits ?? getUnitPreferences();
+        const isCardio = category === 'cardio';
+
+        const canonicalWeight =
+          typeof weight === 'number' && !isCardio
+            ? Number(displayToLbs(weight, prefs.weightUnit).toFixed(2))
+            : weight ?? null;
+
+        const canonicalDistanceKm = Number(
+          displayToKm(distanceKm, prefs.distanceUnit).toFixed(3)
+        );
+
+        const canonicalVolumeOrDuration =
+          !isCardio &&
+          canonicalWeight !== null &&
+          typeof reps === 'number' &&
+          reps > 0
+            ? Number((canonicalWeight * reps).toFixed(2))
+            : volumeOrDuration;
+
         const [rollingBaseline, pbEval] = await Promise.all([
           getRollingBaseline(profile.id, exerciseName),
           evaluateExercisePersonalBest({
             userId: profile.id,
             exerciseName,
             category,
-            volumeOrDuration,
-            weight,
+            volumeOrDuration: canonicalVolumeOrDuration,
+            weight: canonicalWeight,
             reps,
-            distanceKm,
+            distanceKm: canonicalDistanceKm,
           }),
         ]);
 
         // Run RPG math
         const result = processWorkout(profile, {
           category,
-          effortScore: volumeOrDuration,
+          effortScore: canonicalVolumeOrDuration,
           rollingBaseline,
-          distanceKm,
+          distanceKm: canonicalDistanceKm,
         });
 
         const isTraining = profile.current_mode === 'training';
@@ -211,7 +239,9 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         };
 
         // Distance & Biome check
-        const newDistance = Number((Number(profile.total_distance_km) + distanceKm).toFixed(2));
+        const newDistance = Number(
+          (Number(profile.total_distance_km) + canonicalDistanceKm).toFixed(2)
+        );
         const newBiome = getBiomeForDistance(newDistance);
         const biomeUnlocked =
           newBiome !== profile.current_biome ? newBiome : undefined;
@@ -259,15 +289,15 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
 
         const nowIso = new Date().toISOString();
 
-        // Save workout log locally first
+        // Save workout log locally first (in canonical LBS and KM)
         const newLog: LocalWorkoutLog = {
           user_id: profile.id,
           exercise_name: exerciseName.trim(),
           category,
-          volume_or_duration: volumeOrDuration,
-          weight: weight ?? null,
+          volume_or_duration: canonicalVolumeOrDuration,
+          weight: canonicalWeight,
           reps: reps ?? null,
-          distance_km: distanceKm,
+          distance_km: canonicalDistanceKm,
           is_pr: result.isCritical || pbEval.isPersonalBest,
           damage_dealt: effectiveDamage,
           xp_earned: bonusXp + generalXp * 5,
@@ -275,7 +305,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           synced: 0,
         };
         await db.workoutLogs.add(newLog);
-        await advanceActiveChallenges(profile.id, distanceKm);
+        await advanceActiveChallenges(profile.id, canonicalDistanceKm);
 
         // Update profile locally + queue Supabase patch
         await updateProfile({

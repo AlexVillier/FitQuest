@@ -12,6 +12,12 @@ import {
 } from 'lucide-react';
 import { db, type GameMode, type LocalInventoryItem, type PlayerProfile } from '../db/fitquestDb';
 import type { CombatOutcome } from '../hooks/useWorkoutLogger';
+import {
+  formatDistance,
+  getUnitPreferences,
+  UNIT_PREFS_CHANGE_EVENT,
+  type UnitPreferences,
+} from '../lib/units';
 import { PixelHeroAvatar, PixelSlimeBoss, PixelSwordIcon } from './PixelArt';
 
 interface QuestArenaProps {
@@ -34,27 +40,32 @@ const BIOME_CONFIG: Record<
 > = {
   'Starting Meadow': {
     wrapperClass: 'biome-meadow',
-    groundClass: 'border-t-2 border-emerald-400/50 bg-gradient-to-t from-emerald-950/90 via-emerald-900/35 to-transparent',
+    groundClass:
+      'border-t-2 border-emerald-400/50 bg-gradient-to-t from-emerald-950/90 via-emerald-900/35 to-transparent',
     tag: 'SUNLIT MEADOW',
   },
   'Whispering Woods': {
     wrapperClass: 'biome-woods',
-    groundClass: 'border-t-2 border-lime-500/50 bg-gradient-to-t from-green-950/95 via-emerald-950/40 to-transparent',
+    groundClass:
+      'border-t-2 border-lime-500/50 bg-gradient-to-t from-green-950/95 via-emerald-950/40 to-transparent',
     tag: 'ANCIENT CANOPY',
   },
   'Ironpeak Mountains': {
     wrapperClass: 'biome-mountains',
-    groundClass: 'border-t-2 border-slate-400/50 bg-gradient-to-t from-slate-900/95 via-slate-800/40 to-transparent',
+    groundClass:
+      'border-t-2 border-slate-400/50 bg-gradient-to-t from-slate-900/95 via-slate-800/40 to-transparent',
     tag: 'HIGHLAND CRAGS',
   },
   'The Obsidian Wastes': {
     wrapperClass: 'biome-wastes',
-    groundClass: 'border-t-2 border-rose-500/50 bg-gradient-to-t from-rose-950/95 via-stone-950/50 to-transparent',
+    groundClass:
+      'border-t-2 border-rose-500/50 bg-gradient-to-t from-rose-950/95 via-stone-950/50 to-transparent',
     tag: 'ASHEN RIFT',
   },
   'Astral Citadel': {
     wrapperClass: 'biome-citadel',
-    groundClass: 'border-t-2 border-indigo-400/50 bg-gradient-to-t from-indigo-950/95 via-purple-950/40 to-transparent',
+    groundClass:
+      'border-t-2 border-indigo-400/50 bg-gradient-to-t from-indigo-950/95 via-purple-950/40 to-transparent',
     tag: 'CELESTIAL SANCTUM',
   },
 };
@@ -79,6 +90,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
   const biome = BIOME_CONFIG[profile.current_biome] ?? BIOME_CONFIG['Starting Meadow'];
   const activeTitle = profile.active_title ?? 'Novice Adventurer';
 
+  const [unitPrefs, setUnitPrefs] = useState<UnitPreferences>(() => getUnitPreferences());
   const [equippedGear, setEquippedGear] = useState<LocalInventoryItem[]>([]);
   const [animPhase, setAnimPhase] = useState<BattleAnimPhase>(null);
   const [floatingDamage, setFloatingDamage] = useState<{
@@ -86,6 +98,15 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
     isCritical: boolean;
     key: number;
   } | null>(null);
+
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<UnitPreferences>).detail;
+      if (detail) setUnitPrefs(detail);
+    };
+    window.addEventListener(UNIT_PREFS_CHANGE_EVENT, onChange);
+    return () => window.removeEventListener(UNIT_PREFS_CHANGE_EVENT, onChange);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -121,7 +142,6 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
 
     const timers: number[] = [];
 
-    // Wait 220ms so the modal finishes shrinking before the battle animation begins
     const startTimer = window.setTimeout(() => {
       if (combatOutcome.damageDealt > 0) {
         setFloatingDamage({
@@ -204,7 +224,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
           </span>
         </div>
         <span className="border border-emerald-400/50 bg-emerald-950/90 px-2 py-0.5 font-pixel-title text-[9px] text-emerald-300">
-          {Number(profile.total_distance_km).toFixed(1)} KM
+          {formatDistance(Number(profile.total_distance_km || 0), unitPrefs.distanceUnit, 1)}
         </span>
       </div>
 
@@ -249,8 +269,9 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
           </div>
 
           {/* Battle Scene: Hero on Left vs. Enemy on Right in Biome Space */}
-          <div className={`relative overflow-hidden border-2 border-slate-700/90 bg-slate-950/75 px-3 pt-5 pb-3 ${biome.groundClass}`}>
-            {/* Critical Slash Burst */}
+          <div
+            className={`relative overflow-hidden border-2 border-slate-700/90 bg-slate-950/75 px-3 pt-5 pb-3 ${biome.groundClass}`}
+          >
             {animPhase === 'crit' && (
               <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
                 <div className="animate-crit-flash flex items-center gap-1.5 border-2 border-amber-200 bg-amber-500/90 px-3 py-1 font-pixel-title text-[10px] text-slate-950 shadow-lg">
@@ -260,7 +281,6 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
               </div>
             )}
 
-            {/* Vanquish Callout */}
             {animPhase === 'defeat' && (
               <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center">
                 <span className="border-2 border-emerald-300 bg-emerald-950/95 px-3 py-1 font-pixel-title text-[9px] text-emerald-300">
@@ -269,7 +289,6 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
               </div>
             )}
 
-            {/* Floating Damage Pop */}
             {floatingDamage && (
               <div
                 key={floatingDamage.key}
@@ -401,7 +420,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
         </div>
       )}
 
-      {/* Player Status Window (Hero Sprite Moved into Battle Scene Above) */}
+      {/* Player Status Window */}
       <div className="rpg-window-steel mt-4 p-4">
         <div className="mb-3 flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-1.5 text-base font-bold text-amber-100">

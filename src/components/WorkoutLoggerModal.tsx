@@ -8,6 +8,15 @@ import {
   syncExercisePresets,
   upsertExercisePreset,
 } from '../lib/exercisePresets';
+import {
+  displayToKm,
+  displayToLbs,
+  getUnitPreferences,
+  kmToDisplay,
+  lbsToDisplay,
+  UNIT_PREFS_CHANGE_EVENT,
+  type UnitPreferences,
+} from '../lib/units';
 import { PixelSwordIcon } from './PixelArt';
 
 interface WorkoutLoggerModalProps {
@@ -73,6 +82,7 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   outcome,
   onClearOutcome,
 }) => {
+  const [unitPrefs, setUnitPrefs] = useState<UnitPreferences>(() => getUnitPreferences());
   const [category, setCategory] = useState<ExerciseCategory>('upper');
   const [presets, setPresets] = useState<LocalExercisePreset[]>([]);
   const [isNewMode, setIsNewMode] = useState(false);
@@ -86,13 +96,42 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   const [repsOrMinutes, setRepsOrMinutes] = useState('10');
   const [distanceKm, setDistanceKm] = useState('');
 
-  const applyPresetToForm = useCallback((preset: LocalExercisePreset) => {
-    setIsNewMode(false);
-    setExerciseName(preset.exercise_name);
-    setWeightOrIntensity(String(preset.weight_or_intensity || 1));
-    setRepsOrMinutes(String(preset.reps_or_minutes || 1));
-    setDistanceKm(preset.distance_km > 0 ? String(preset.distance_km) : '');
+  useEffect(() => {
+    const onChange = (e: Event) => {
+      const detail = (e as CustomEvent<UnitPreferences>).detail;
+      if (detail) setUnitPrefs(detail);
+    };
+    window.addEventListener(UNIT_PREFS_CHANGE_EVENT, onChange);
+    return () => window.removeEventListener(UNIT_PREFS_CHANGE_EVENT, onChange);
   }, []);
+
+  const applyPresetToForm = useCallback(
+    (preset: LocalExercisePreset) => {
+      setIsNewMode(false);
+      setExerciseName(preset.exercise_name);
+
+      if (preset.category === 'cardio') {
+        setWeightOrIntensity(String(preset.weight_or_intensity || 1));
+      } else {
+        const displayWeight = Number(
+          lbsToDisplay(preset.weight_or_intensity || 1, unitPrefs.weightUnit).toFixed(1)
+        );
+        setWeightOrIntensity(String(displayWeight || 1));
+      }
+
+      setRepsOrMinutes(String(preset.reps_or_minutes || 1));
+
+      if (preset.distance_km > 0) {
+        const displayDist = Number(
+          kmToDisplay(preset.distance_km, unitPrefs.distanceUnit).toFixed(2)
+        );
+        setDistanceKm(String(displayDist));
+      } else {
+        setDistanceKm('');
+      }
+    },
+    [unitPrefs.weightUnit, unitPrefs.distanceUnit]
+  );
 
   const refreshPresets = useCallback(
     async (targetCategory: ExerciseCategory, autofillFirst = false) => {
@@ -116,7 +155,6 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
     void refreshPresets(category, true);
   }, [isOpen, category, refreshPresets]);
 
-  // Keep modal mounted when `outcome` is active so the compact combat scroll can float cleanly
   if (!isOpen && !outcome) return null;
 
   const isOutcomeView = Boolean(outcome);
@@ -137,7 +175,14 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   const handleSelectNew = () => {
     setIsNewMode(true);
     setExerciseName('');
-    setWeightOrIntensity(isCardio ? '6' : '95');
+    if (isCardio) {
+      setWeightOrIntensity('6');
+    } else {
+      const defaultLbs = 95;
+      setWeightOrIntensity(
+        String(Number(lbsToDisplay(defaultLbs, unitPrefs.weightUnit).toFixed(1)))
+      );
+    }
     setRepsOrMinutes(isCardio ? '20' : '10');
     setDistanceKm('');
   };
@@ -167,19 +212,26 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
     e.preventDefault();
     const a = Math.max(1, Number(weightOrIntensity) || 1);
     const b = Math.max(1, Number(repsOrMinutes) || 1);
-    const effortScore = a * b;
     const dist = Math.max(0, Number(distanceKm) || 0);
     const finalName =
       exerciseName.trim() || presets[0]?.exercise_name || activeCategory.presets[0];
+
+    const canonicalWeightOrIntensity = isCardio
+      ? a
+      : Number(displayToLbs(a, unitPrefs.weightUnit).toFixed(2));
+    const canonicalDistanceKm = Number(
+      displayToKm(dist, unitPrefs.distanceUnit).toFixed(3)
+    );
+    const effortScore = canonicalWeightOrIntensity * b;
 
     try {
       await upsertExercisePreset({
         userId,
         category,
         exerciseName: finalName,
-        weightOrIntensity: a,
+        weightOrIntensity: canonicalWeightOrIntensity,
         repsOrMinutes: b,
-        distanceKm: dist,
+        distanceKm: canonicalDistanceKm,
         isCustom: isNewMode ? true : undefined,
       });
       setIsNewMode(false);
@@ -192,8 +244,8 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
       exerciseName: finalName,
       category,
       volumeOrDuration: effortScore,
-      distanceKm: dist,
-      weight: isCardio ? null : a,
+      distanceKm: canonicalDistanceKm,
+      weight: isCardio ? null : canonicalWeightOrIntensity,
       reps: b,
     });
   };
@@ -226,7 +278,13 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
             : 'calc(5.5rem + env(safe-area-inset-bottom))',
         }}
       >
-        <div className={isOutcomeView ? 'mb-2 flex items-center justify-between' : 'mb-4 flex items-center justify-between'}>
+        <div
+          className={
+            isOutcomeView
+              ? 'mb-2 flex items-center justify-between'
+              : 'mb-4 flex items-center justify-between'
+          }
+        >
           <h2 className="font-pixel-title text-xs text-amber-300">
             {outcome ? 'COMBAT SCROLL' : 'LOG EXERCISE'}
           </h2>
@@ -434,11 +492,13 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
-                    {isCardio ? 'INTENSITY (1-10)' : 'WEIGHT (LBS/KG)'}
+                    {isCardio
+                      ? 'INTENSITY (1-10)'
+                      : `WEIGHT (${unitPrefs.weightUnit.toUpperCase()})`}
                   </label>
                   <input
                     type="number"
-                    min="1"
+                    min="0.1"
                     step="any"
                     required
                     value={weightOrIntensity}
@@ -464,7 +524,7 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
 
               <div>
                 <label className="mb-1 block font-pixel-title text-[9px] text-amber-200">
-                  DISTANCE (KM - OPTIONAL)
+                  DISTANCE ({unitPrefs.distanceUnit.toUpperCase()} - OPTIONAL)
                 </label>
                 <input
                   type="number"
@@ -510,60 +570,71 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
               </div>
 
               <div className="flex-1 space-y-2 overflow-y-auto pr-0.5">
-                {presets.map((preset, idx) => (
-                  <div
-                    key={preset.local_id ?? `${preset.exercise_name}-${idx}`}
-                    onClick={() => {
-                      applyPresetToForm(preset);
-                      setMoreOpen(false);
-                    }}
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
+                {presets.map((preset, idx) => {
+                  const displayWeight = Number(
+                    lbsToDisplay(preset.weight_or_intensity, unitPrefs.weightUnit).toFixed(1)
+                  );
+                  const displayDist = Number(
+                    kmToDisplay(preset.distance_km, unitPrefs.distanceUnit).toFixed(2)
+                  );
+
+                  return (
+                    <div
+                      key={preset.local_id ?? `${preset.exercise_name}-${idx}`}
+                      onClick={() => {
                         applyPresetToForm(preset);
                         setMoreOpen(false);
-                      }
-                    }}
-                    className="flex w-full cursor-pointer items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2.5 text-left hover:border-amber-300"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-base font-bold text-white">
-                          {preset.exercise_name}
+                      }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          applyPresetToForm(preset);
+                          setMoreOpen(false);
+                        }
+                      }}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 border-2 border-slate-700 bg-slate-950 px-3 py-2.5 text-left hover:border-amber-300"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-base font-bold text-white">
+                            {preset.exercise_name}
+                          </span>
+                          {preset.is_custom && (
+                            <span className="shrink-0 border border-emerald-400/60 bg-emerald-950 px-1.5 py-0.5 font-pixel-title text-[7px] text-emerald-300">
+                              CUSTOM
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-sm text-slate-300">
+                          {isCardio
+                            ? `INT ${preset.weight_or_intensity}/10 • ${preset.reps_or_minutes} MIN`
+                            : `${displayWeight} ${unitPrefs.weightUnit.toUpperCase()} • ${preset.reps_or_minutes} REPS`}
+                          {preset.distance_km > 0
+                            ? ` • ${displayDist} ${unitPrefs.distanceUnit.toUpperCase()}`
+                            : ''}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <span className="font-pixel-title text-[8px] text-amber-300">
+                          SELECT
                         </span>
                         {preset.is_custom && (
-                          <span className="shrink-0 border border-emerald-400/60 bg-emerald-950 px-1.5 py-0.5 font-pixel-title text-[7px] text-emerald-300">
-                            CUSTOM
-                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => handleRequestDeletePreset(e, preset)}
+                            aria-label={`Delete custom preset ${preset.exercise_name}`}
+                            className="border border-rose-500/70 bg-rose-950/70 p-1.5 text-rose-200 hover:border-rose-400 hover:bg-rose-900/80"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         )}
                       </div>
-                      <div className="mt-0.5 text-sm text-slate-300">
-                        {isCardio
-                          ? `INT ${preset.weight_or_intensity}/10 • ${preset.reps_or_minutes} MIN`
-                          : `${preset.weight_or_intensity} LBS/KG • ${preset.reps_or_minutes} REPS`}
-                        {preset.distance_km > 0 ? ` • ${preset.distance_km} KM` : ''}
-                      </div>
                     </div>
-
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-pixel-title text-[8px] text-amber-300">
-                        SELECT
-                      </span>
-                      {preset.is_custom && (
-                        <button
-                          type="button"
-                          onClick={(e) => handleRequestDeletePreset(e, preset)}
-                          aria-label={`Delete custom preset ${preset.exercise_name}`}
-                          className="border border-rose-500/70 bg-rose-950/70 p-1.5 text-rose-200 hover:border-rose-400 hover:bg-rose-900/80"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </div>
@@ -599,9 +670,19 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
                 <p className="text-sm text-slate-400">
                   {isCardio
                     ? `INT ${presetPendingDelete.weight_or_intensity}/10 • ${presetPendingDelete.reps_or_minutes} MIN`
-                    : `${presetPendingDelete.weight_or_intensity} LBS/KG • ${presetPendingDelete.reps_or_minutes} REPS`}
+                    : `${Number(
+                        lbsToDisplay(
+                          presetPendingDelete.weight_or_intensity,
+                          unitPrefs.weightUnit
+                        ).toFixed(1)
+                      )} ${unitPrefs.weightUnit.toUpperCase()} • ${presetPendingDelete.reps_or_minutes} REPS`}
                   {presetPendingDelete.distance_km > 0
-                    ? ` • ${presetPendingDelete.distance_km} KM`
+                    ? ` • ${Number(
+                        kmToDisplay(
+                          presetPendingDelete.distance_km,
+                          unitPrefs.distanceUnit
+                        ).toFixed(2)
+                      )} ${unitPrefs.distanceUnit.toUpperCase()}`
                     : ''}
                 </p>
               </div>
