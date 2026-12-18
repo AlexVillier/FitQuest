@@ -111,14 +111,15 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
     [userId, applyPresetToForm]
   );
 
-  // All hooks must stay above the early return so hook order never changes
   useEffect(() => {
     if (!isOpen) return;
     void refreshPresets(category, true);
   }, [isOpen, category, refreshPresets]);
 
-  if (!isOpen) return null;
+  // Keep modal mounted when `outcome` is active so the compact combat scroll can float cleanly
+  if (!isOpen && !outcome) return null;
 
+  const isOutcomeView = Boolean(outcome);
   const activeCategory = CATEGORIES.find((c) => c.id === category) ?? CATEGORIES[0];
   const isCardio = category === 'cardio';
   const topFivePresets = presets.slice(0, 5);
@@ -206,12 +207,26 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-slate-950/85">
+    <div
+      className={`fixed inset-0 z-40 flex items-end justify-center transition-colors duration-200 ${
+        isOutcomeView
+          ? 'pointer-events-none bg-slate-950/20'
+          : 'bg-slate-950/85'
+      }`}
+    >
       <div
-        className="rpg-window max-h-[88vh] w-full max-w-md overflow-y-auto border-b-0 px-5 pt-5 text-slate-100"
-        style={{ paddingBottom: 'calc(5.5rem + env(safe-area-inset-bottom))' }}
+        className={`rpg-window w-full max-w-md border-b-0 text-slate-100 transition-all duration-200 ${
+          isOutcomeView
+            ? 'pointer-events-auto mx-3 mb-2 max-h-[38vh] overflow-y-auto px-4 pt-3 pb-3'
+            : 'max-h-[88vh] overflow-y-auto px-5 pt-5'
+        }`}
+        style={{
+          paddingBottom: isOutcomeView
+            ? 'calc(0.75rem + env(safe-area-inset-bottom))'
+            : 'calc(5.5rem + env(safe-area-inset-bottom))',
+        }}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className={isOutcomeView ? 'mb-2 flex items-center justify-between' : 'mb-4 flex items-center justify-between'}>
           <h2 className="font-pixel-title text-xs text-amber-300">
             {outcome ? 'COMBAT SCROLL' : 'LOG EXERCISE'}
           </h2>
@@ -225,18 +240,18 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
           </button>
         </div>
 
-        {/* Combat Outcome Parchment Scroll */}
+        {/* Compact Combat Outcome Parchment Scroll */}
         {outcome ? (
-          <div className="space-y-4 py-1">
-            <div className="rpg-parchment space-y-3 p-4">
+          <div className="space-y-2.5">
+            <div className="rpg-parchment space-y-2 p-3">
               {outcome.isPersonalBest && (
-                <div className="border-2 border-emerald-800 bg-emerald-300/60 px-2.5 py-2 text-center text-emerald-950">
-                  <div className="flex items-center justify-center gap-1.5 font-pixel-title text-[9px]">
-                    <Trophy className="h-4 w-4 shrink-0" />
+                <div className="border-2 border-emerald-800 bg-emerald-300/60 px-2 py-1 text-center text-emerald-950">
+                  <div className="flex items-center justify-center gap-1 font-pixel-title text-[8px]">
+                    <Trophy className="h-3.5 w-3.5 shrink-0" />
                     <span>NEW PERSONAL BEST! (+35% DMG &amp; XP)</span>
                   </div>
                   {recordsBroken.length > 0 && (
-                    <div className="mt-1 font-pixel-title text-[7px] text-emerald-900">
+                    <div className="mt-0.5 font-pixel-title text-[7px] text-emerald-900">
                       {recordsBroken.join(' • ')}
                     </div>
                   )}
@@ -244,35 +259,35 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
               )}
 
               {outcome.isCritical && (
-                <div className="flex items-center justify-center gap-2 border-2 border-amber-700 bg-amber-300/60 px-2.5 py-1.5 font-pixel-title text-[9px] text-amber-950">
-                  <Sparkles className="h-4 w-4 shrink-0" />
+                <div className="flex items-center justify-center gap-1.5 border-2 border-amber-700 bg-amber-300/60 px-2 py-1 font-pixel-title text-[8px] text-amber-950">
+                  <Sparkles className="h-3.5 w-3.5 shrink-0" />
                   <span>CRITICAL HIT! PR EFFORT (1.5X)</span>
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-3 text-center">
-                <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] p-3">
-                  <div className="font-pixel-title text-[8px] text-[#5c3612]">DAMAGE</div>
-                  <div className="mt-1.5 font-pixel-title text-sm text-red-800">
+              <div className="grid grid-cols-2 gap-2 text-center">
+                <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] px-2.5 py-1.5">
+                  <div className="font-pixel-title text-[7px] text-[#5c3612]">DAMAGE</div>
+                  <div className="mt-0.5 font-pixel-title text-xs text-red-800">
                     {outcome.damageDealt > 0 ? `-${outcome.damageDealt}` : 'DOJO'}
                   </div>
                 </div>
-                <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] p-3">
-                  <div className="font-pixel-title text-[8px] text-[#5c3612]">EXP GAINED</div>
-                  <div className="mt-1.5 font-pixel-title text-sm text-emerald-900">
+                <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] px-2.5 py-1.5">
+                  <div className="font-pixel-title text-[7px] text-[#5c3612]">EXP GAINED</div>
+                  <div className="mt-0.5 font-pixel-title text-xs text-emerald-900">
                     +{outcome.xpEarned}
                   </div>
                 </div>
               </div>
 
               {outcome.biomeUnlocked && (
-                <div className="flex items-center gap-3 border-2 border-emerald-800 bg-emerald-900/15 p-3">
-                  <Compass className="h-6 w-6 shrink-0 text-emerald-900" />
-                  <div>
-                    <div className="font-pixel-title text-[8px] text-emerald-900">
+                <div className="flex items-center gap-2 border-2 border-emerald-800 bg-emerald-900/15 px-2.5 py-1.5">
+                  <Compass className="h-4 w-4 shrink-0 text-emerald-900" />
+                  <div className="min-w-0">
+                    <div className="font-pixel-title text-[7px] text-emerald-900">
                       NEW REALM DISCOVERED
                     </div>
-                    <div className="mt-0.5 text-lg font-bold text-[#2a1a0e]">
+                    <div className="truncate text-sm font-bold text-[#2a1a0e]">
                       {outcome.biomeUnlocked}
                     </div>
                   </div>
@@ -280,14 +295,14 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
               )}
 
               {outcome.enemyDefeated && (
-                <div className="border-2 border-amber-800 bg-amber-900/15 p-3">
-                  <div className="flex items-center gap-2 font-pixel-title text-[9px] text-amber-950">
-                    <Trophy className="h-4 w-4 shrink-0 text-amber-800" />
+                <div className="border-2 border-amber-800 bg-amber-900/15 px-2.5 py-1.5">
+                  <div className="flex items-center gap-1.5 font-pixel-title text-[8px] text-amber-950">
+                    <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-800" />
                     <span>{outcome.defeatedEnemyName} VANQUISHED!</span>
                   </div>
                   {outcome.lootDropped && (
-                    <div className="mt-2 border-2 border-[#7c4d1e] bg-[#2a1a0e] p-2.5 text-base text-amber-100">
-                      <span className="font-pixel-title text-[9px] text-amber-300">
+                    <div className="mt-1.5 border-2 border-[#7c4d1e] bg-[#2a1a0e] px-2 py-1 text-xs text-amber-100">
+                      <span className="font-pixel-title text-[8px] text-amber-300">
                         [{outcome.lootDropped.rarity}]
                       </span>{' '}
                       <span className="font-bold text-white">
@@ -306,7 +321,7 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
             <button
               type="button"
               onClick={handleClose}
-              className="rpg-btn-gold w-full py-3.5"
+              className="rpg-btn-gold w-full py-2.5 text-[9px]"
             >
               CONTINUE QUEST
             </button>

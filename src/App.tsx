@@ -116,6 +116,7 @@ export function App() {
           onToggleMode={(mode) => void updateProfile({ current_mode: mode })}
           onOpenLogger={() => setLoggerOpen(true)}
           isAttacking={isAttacking}
+          combatOutcome={lastOutcome}
         />
       )}
 

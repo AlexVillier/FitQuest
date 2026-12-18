@@ -271,9 +271,6 @@ export const PixelHeroAvatar: React.FC<PixelHeroAvatarProps> = ({
               <rect x="7" y="8" width="2" height="2" fill={armorColors.trim} />
             </>
           )}
-          {/* Greave / Boot Cuffs */}
-          <rect x="5" y="12" width="2" height="1" fill={armorColors.primary} />
-          <rect x="9" y="12" width="2" height="1" fill={armorColors.primary} />
         </g>
       )}
 

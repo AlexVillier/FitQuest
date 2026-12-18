@@ -8,8 +8,10 @@ import {
   MapPin,
   Sparkles,
   Crown,
+  Swords,
 } from 'lucide-react';
 import { db, type GameMode, type LocalInventoryItem, type PlayerProfile } from '../db/fitquestDb';
+import type { CombatOutcome } from '../hooks/useWorkoutLogger';
 import { PixelHeroAvatar, PixelSlimeBoss, PixelSwordIcon } from './PixelArt';
 
 interface QuestArenaProps {
@@ -17,14 +19,44 @@ interface QuestArenaProps {
   onToggleMode: (mode: GameMode) => void;
   onOpenLogger: () => void;
   isAttacking?: boolean;
+  combatOutcome?: CombatOutcome | null;
 }
 
-const BIOME_CLASSES: Record<string, string> = {
-  'Starting Meadow': 'biome-meadow',
-  'Whispering Woods': 'biome-woods',
-  'Ironpeak Mountains': 'biome-mountains',
-  'The Obsidian Wastes': 'biome-wastes',
-  'Astral Citadel': 'biome-citadel',
+type BattleAnimPhase = 'strike' | 'crit' | 'defeat' | null;
+
+const BIOME_CONFIG: Record<
+  string,
+  {
+    wrapperClass: string;
+    groundClass: string;
+    tag: string;
+  }
+> = {
+  'Starting Meadow': {
+    wrapperClass: 'biome-meadow',
+    groundClass: 'border-t-2 border-emerald-400/50 bg-gradient-to-t from-emerald-950/90 via-emerald-900/35 to-transparent',
+    tag: 'SUNLIT MEADOW',
+  },
+  'Whispering Woods': {
+    wrapperClass: 'biome-woods',
+    groundClass: 'border-t-2 border-lime-500/50 bg-gradient-to-t from-green-950/95 via-emerald-950/40 to-transparent',
+    tag: 'ANCIENT CANOPY',
+  },
+  'Ironpeak Mountains': {
+    wrapperClass: 'biome-mountains',
+    groundClass: 'border-t-2 border-slate-400/50 bg-gradient-to-t from-slate-900/95 via-slate-800/40 to-transparent',
+    tag: 'HIGHLAND CRAGS',
+  },
+  'The Obsidian Wastes': {
+    wrapperClass: 'biome-wastes',
+    groundClass: 'border-t-2 border-rose-500/50 bg-gradient-to-t from-rose-950/95 via-stone-950/50 to-transparent',
+    tag: 'ASHEN RIFT',
+  },
+  'Astral Citadel': {
+    wrapperClass: 'biome-citadel',
+    groundClass: 'border-t-2 border-indigo-400/50 bg-gradient-to-t from-indigo-950/95 via-purple-950/40 to-transparent',
+    tag: 'CELESTIAL SANCTUM',
+  },
 };
 
 export const QuestArena: React.FC<QuestArenaProps> = ({
@@ -32,22 +64,28 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
   onToggleMode,
   onOpenLogger,
   isAttacking = false,
+  combatOutcome = null,
 }) => {
   const isAdventure = profile.current_mode === 'adventure';
   const enemyHpPct = Math.max(
     0,
-    Math.min(100, Math.round((profile.enemy_hp_current / profile.enemy_hp_max) * 100))
+    Math.min(100, Math.round((profile.enemy_hp_current / Math.max(1, profile.enemy_hp_max)) * 100))
   );
   const playerHpPct = Math.max(
     0,
-    Math.min(100, Math.round((profile.hp_current / profile.hp_max) * 100))
+    Math.min(100, Math.round((profile.hp_current / Math.max(1, profile.hp_max)) * 100))
   );
-  const biomeClass =
-    BIOME_CLASSES[profile.current_biome] ?? BIOME_CLASSES['Starting Meadow'];
 
+  const biome = BIOME_CONFIG[profile.current_biome] ?? BIOME_CONFIG['Starting Meadow'];
   const activeTitle = profile.active_title ?? 'Novice Adventurer';
 
   const [equippedGear, setEquippedGear] = useState<LocalInventoryItem[]>([]);
+  const [animPhase, setAnimPhase] = useState<BattleAnimPhase>(null);
+  const [floatingDamage, setFloatingDamage] = useState<{
+    value: number;
+    isCritical: boolean;
+    key: number;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -69,13 +107,94 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
     return () => {
       active = false;
     };
-  }, [profile.id, profile.attack, profile.defense, profile.stamina, profile.speed, isAttacking]);
+  }, [profile.id, profile.attack, profile.defense, profile.stamina, profile.speed, isAttacking, combatOutcome]);
+
+  useEffect(() => {
+    if (!combatOutcome) {
+      if (isAttacking) {
+        setAnimPhase('strike');
+        const t = window.setTimeout(() => setAnimPhase(null), 550);
+        return () => window.clearTimeout(t);
+      }
+      return;
+    }
+
+    const timers: number[] = [];
+
+    // Wait 220ms so the modal finishes shrinking before the battle animation begins
+    const startTimer = window.setTimeout(() => {
+      if (combatOutcome.damageDealt > 0) {
+        setFloatingDamage({
+          value: combatOutcome.damageDealt,
+          isCritical: combatOutcome.isCritical,
+          key: Date.now(),
+        });
+      }
+
+      if (combatOutcome.enemyDefeated) {
+        setAnimPhase(combatOutcome.isCritical ? 'crit' : 'defeat');
+        if (combatOutcome.isCritical) {
+          timers.push(
+            window.setTimeout(() => {
+              setAnimPhase('defeat');
+            }, 360)
+          );
+        }
+        timers.push(
+          window.setTimeout(() => {
+            setAnimPhase(null);
+            setFloatingDamage(null);
+          }, 1150)
+        );
+      } else if (combatOutcome.isCritical) {
+        setAnimPhase('crit');
+        timers.push(
+          window.setTimeout(() => {
+            setAnimPhase(null);
+            setFloatingDamage(null);
+          }, 720)
+        );
+      } else if (combatOutcome.damageDealt > 0 || isAttacking) {
+        setAnimPhase('strike');
+        timers.push(
+          window.setTimeout(() => {
+            setAnimPhase(null);
+            setFloatingDamage(null);
+          }, 560)
+        );
+      }
+    }, 220);
+
+    timers.push(startTimer);
+
+    return () => {
+      for (const id of timers) {
+        window.clearTimeout(id);
+      }
+    };
+  }, [combatOutcome, isAttacking]);
 
   const equippedWeapon = equippedGear.find((item) => item.slot === 'weapon') ?? null;
   const equippedArmor = equippedGear.find((item) => item.slot === 'armor') ?? null;
 
+  const heroAnimClass =
+    animPhase === 'crit'
+      ? 'animate-hero-crit'
+      : animPhase === 'strike' || animPhase === 'defeat'
+        ? 'animate-hero-strike'
+        : 'animate-pixel-bob';
+
+  const enemyAnimClass =
+    animPhase === 'defeat'
+      ? 'animate-enemy-vanquished'
+      : animPhase === 'crit'
+        ? 'animate-enemy-crit'
+        : animPhase === 'strike'
+          ? 'animate-enemy-hit'
+          : 'animate-pixel-bob';
+
   return (
-    <div className={`min-h-full ${biomeClass} crt-scanlines px-4 pb-28 pt-3 text-slate-100`}>
+    <div className={`min-h-full ${biome.wrapperClass} crt-scanlines px-4 pb-28 pt-3 text-slate-100`}>
       {/* Biome & Distance Odometer Bar */}
       <div className="rpg-window-steel mb-4 flex items-center justify-between px-3.5 py-2">
         <div className="flex items-center gap-2">
@@ -119,30 +238,101 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
 
       {/* Main Arena Stage */}
       {isAdventure ? (
-        <div className="rpg-window p-5">
+        <div className="rpg-window space-y-4 p-4">
           <div className="flex items-center justify-between gap-2">
             <span className="border-2 border-amber-400/60 bg-amber-950/80 px-2.5 py-1 font-pixel-title text-[9px] text-amber-300">
               LV.{profile.enemy_level} BOSS
             </span>
-            <span className="text-base text-slate-300">
-              Focus:{' '}
-              <strong className="capitalize text-amber-200">
-                {profile.fitness_goal.replace('_', ' ')}
-              </strong>
+            <span className="font-pixel-title text-[8px] text-slate-300">
+              {biome.tag}
             </span>
           </div>
 
-          {/* Pixel Boss Sprite & Hit Shake */}
-          <div className="my-5 flex flex-col items-center">
-            <div
-              className={`relative flex flex-col items-center justify-center px-6 py-3 ${
-                isAttacking ? 'animate-pixel-hit' : ''
-              }`}
-            >
-              <PixelSlimeBoss className="h-28 w-28 animate-pixel-bob" />
-              <span className="mt-2 border-2 border-amber-400/70 bg-slate-950 px-3 py-1 font-pixel-title text-[10px] text-amber-300">
-                {profile.enemy_name}
-              </span>
+          {/* Battle Scene: Hero on Left vs. Enemy on Right in Biome Space */}
+          <div className={`relative overflow-hidden border-2 border-slate-700/90 bg-slate-950/75 px-3 pt-5 pb-3 ${biome.groundClass}`}>
+            {/* Critical Slash Burst */}
+            {animPhase === 'crit' && (
+              <div className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center">
+                <div className="animate-crit-flash flex items-center gap-1.5 border-2 border-amber-200 bg-amber-500/90 px-3 py-1 font-pixel-title text-[10px] text-slate-950 shadow-lg">
+                  <Sparkles className="h-4 w-4" />
+                  <span>CRITICAL HIT!</span>
+                </div>
+              </div>
+            )}
+
+            {/* Vanquish Callout */}
+            {animPhase === 'defeat' && (
+              <div className="pointer-events-none absolute inset-x-0 top-2 z-20 flex justify-center">
+                <span className="border-2 border-emerald-300 bg-emerald-950/95 px-3 py-1 font-pixel-title text-[9px] text-emerald-300">
+                  ENEMY DEFEATED!
+                </span>
+              </div>
+            )}
+
+            {/* Floating Damage Pop */}
+            {floatingDamage && (
+              <div
+                key={floatingDamage.key}
+                className={`pointer-events-none absolute right-6 top-2 z-20 font-pixel-title text-xs ${
+                  floatingDamage.isCritical
+                    ? 'text-amber-300 drop-shadow-[0_0_8px_rgba(251,191,36,0.9)]'
+                    : 'text-rose-400'
+                }`}
+              >
+                -{floatingDamage.value}
+              </div>
+            )}
+
+            <div className="relative z-10 grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+              {/* Left: Player Hero */}
+              <div className="flex flex-col items-center">
+                <div className={heroAnimClass}>
+                  <PixelHeroAvatar
+                    avatarClass={profile.avatar_class}
+                    avatarColor={profile.avatar_color}
+                    bodyType={profile.body_type}
+                    skinTone={profile.skin_tone}
+                    hairStyle={profile.hair_style}
+                    equippedWeapon={
+                      equippedWeapon
+                        ? { itemName: equippedWeapon.item_name, rarity: equippedWeapon.rarity }
+                        : null
+                    }
+                    equippedArmor={
+                      equippedArmor
+                        ? { itemName: equippedArmor.item_name, rarity: equippedArmor.rarity }
+                        : null
+                    }
+                    className="h-24 w-24"
+                  />
+                </div>
+                <span className="mt-1.5 max-w-full truncate border border-emerald-400/60 bg-slate-950/95 px-2 py-0.5 font-pixel-title text-[8px] text-emerald-300">
+                  {profile.username}
+                </span>
+              </div>
+
+              {/* Center VS / Strike Marker */}
+              <div className="mb-7 flex flex-col items-center justify-center">
+                <Swords
+                  className={`h-4 w-4 ${
+                    animPhase === 'crit'
+                      ? 'text-amber-300'
+                      : animPhase
+                        ? 'text-rose-400'
+                        : 'text-slate-500'
+                  }`}
+                />
+              </div>
+
+              {/* Right: Target Enemy */}
+              <div className="flex flex-col items-center">
+                <div className={enemyAnimClass}>
+                  <PixelSlimeBoss className="h-24 w-24" />
+                </div>
+                <span className="mt-1.5 max-w-full truncate border border-amber-400/70 bg-slate-950/95 px-2 py-0.5 font-pixel-title text-[8px] text-amber-300">
+                  {profile.enemy_name}
+                </span>
+              </div>
             </div>
           </div>
 
@@ -211,44 +401,16 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
         </div>
       )}
 
-      {/* Player Status Window with Custom Sprite & Title */}
+      {/* Player Status Window (Hero Sprite Moved into Battle Scene Above) */}
       <div className="rpg-window-steel mt-4 p-4">
-        <div className="mb-3 flex items-center gap-3">
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center border-2 border-amber-300/70 bg-slate-950">
-            <PixelHeroAvatar
-              avatarClass={profile.avatar_class}
-              avatarColor={profile.avatar_color}
-              bodyType={profile.body_type}
-              skinTone={profile.skin_tone}
-              hairStyle={profile.hair_style}
-              equippedWeapon={
-                equippedWeapon
-                  ? { itemName: equippedWeapon.item_name, rarity: equippedWeapon.rarity }
-                  : null
-              }
-              equippedArmor={
-                equippedArmor
-                  ? { itemName: equippedArmor.item_name, rarity: equippedArmor.rarity }
-                  : null
-              }
-              className="h-14 w-14 animate-pixel-bob"
-            />
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-1.5 text-base font-bold text-amber-100">
+            <Crown className="h-4 w-4 shrink-0 text-amber-300" />
+            <span className="truncate">{activeTitle}</span>
           </div>
-
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <span className="truncate font-pixel-title text-[10px] text-emerald-300">
-                {profile.username}
-              </span>
-              <span className="shrink-0 font-pixel-title text-[9px] text-amber-300">
-                LV.{profile.level}
-              </span>
-            </div>
-            <div className="mt-1 flex items-center gap-1 text-base font-bold text-amber-100">
-              <Crown className="h-3.5 w-3.5 shrink-0 text-amber-300" />
-              <span className="truncate">{activeTitle}</span>
-            </div>
-          </div>
+          <span className="shrink-0 font-pixel-title text-[9px] text-amber-300">
+            LV.{profile.level}
+          </span>
         </div>
 
         <div className="mb-1.5 flex items-center justify-between">
