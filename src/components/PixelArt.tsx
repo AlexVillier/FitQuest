@@ -1,6 +1,15 @@
 import React from 'react';
 import type { AvatarClass, AvatarColor } from '../db/fitquestDb';
 
+export type AvatarBodyType = 'male' | 'female';
+export type AvatarSkinTone = 'porcelain' | 'warm_fair' | 'olive' | 'bronze' | 'deep';
+export type AvatarHairStyle = 'crested' | 'flowing' | 'cropped' | 'hooded';
+
+export interface EquippedAvatarGear {
+  itemName?: string;
+  rarity?: string;
+}
+
 export const PixelSlimeBoss: React.FC<{ className?: string }> = ({
   className = 'h-24 w-24',
 }) => (
@@ -79,65 +88,218 @@ const PALETTES: Record<AvatarColor, { primary: string; trim: string; accent: str
   amethyst: { primary: '#6d28d9', trim: '#c084fc', accent: '#e9d5ff' },
 };
 
-export const PixelHeroAvatar: React.FC<{
+const SKIN_PALETTES: Record<AvatarSkinTone, { base: string; shade: string }> = {
+  porcelain: { base: '#fce4d6', shade: '#e5baa4' },
+  warm_fair: { base: '#fed7aa', shade: '#e5a972' },
+  olive: { base: '#c59462', shade: '#9c6e40' },
+  bronze: { base: '#8d5524', shade: '#683b14' },
+  deep: { base: '#4a2c18', shade: '#2f1a0c' },
+};
+
+function getGearColors(
+  rarity: string | undefined,
+  fallbackPrimary: string,
+  fallbackTrim: string
+): { primary: string; trim: string } {
+  switch ((rarity ?? '').toLowerCase()) {
+    case 'legendary':
+      return { primary: '#f59e0b', trim: '#fef08a' };
+    case 'epic':
+      return { primary: '#a855f7', trim: '#f3e8ff' };
+    case 'rare':
+      return { primary: '#38bdf8', trim: '#e0f2fe' };
+    case 'uncommon':
+      return { primary: '#22c55e', trim: '#dcfce7' };
+    default:
+      return { primary: fallbackPrimary, trim: fallbackTrim };
+  }
+}
+
+export interface PixelHeroAvatarProps {
   avatarClass?: AvatarClass;
   avatarColor?: AvatarColor;
+  bodyType?: AvatarBodyType;
+  skinTone?: AvatarSkinTone;
+  hairStyle?: AvatarHairStyle;
+  equippedWeapon?: EquippedAvatarGear | null;
+  equippedArmor?: EquippedAvatarGear | null;
   className?: string;
-}> = ({ avatarClass = 'knight', avatarColor = 'gold', className = 'h-20 w-20' }) => {
+}
+
+export const PixelHeroAvatar: React.FC<PixelHeroAvatarProps> = ({
+  avatarClass = 'knight',
+  avatarColor = 'gold',
+  bodyType = 'male',
+  skinTone = 'warm_fair',
+  hairStyle = 'crested',
+  equippedWeapon = null,
+  equippedArmor = null,
+  className = 'h-20 w-20',
+}) => {
   const palette = PALETTES[avatarColor] ?? PALETTES.gold;
+  const skin = SKIN_PALETTES[skinTone] ?? SKIN_PALETTES.warm_fair;
+  const isFemale = bodyType === 'female';
+
+  const weaponColors = getGearColors(equippedWeapon?.rarity, '#cbd5e1', '#f6c453');
+  const armorColors = getGearColors(equippedArmor?.rarity, '#94a3b8', '#f8fafc');
 
   return (
     <svg
-      viewBox="0 0 16 16"
+      viewBox="-1 0 18 16"
       shapeRendering="crispEdges"
       className={`pixel-sprite ${className}`}
       aria-hidden="true"
     >
-      {/* Headgear per Class */}
+      {/* Back Hair Layer for Flowing Style */}
+      {hairStyle === 'flowing' && (
+        <>
+          <rect x="4" y="4" width="1" height="6" fill="#451a03" />
+          <rect x="11" y="4" width="1" height="6" fill="#451a03" />
+          <rect x="3" y="6" width="1" height="3" fill="#78350f" />
+          <rect x="12" y="6" width="1" height="3" fill="#78350f" />
+        </>
+      )}
+
+      {/* Headgear / Hair Base per Class */}
       {avatarClass === 'knight' && (
         <>
           <rect x="5" y="1" width="6" height="2" fill="#cbd5e1" />
           <rect x="4" y="3" width="8" height="2" fill="#94a3b8" />
-          <rect x="7" y="1" width="2" height="2" fill={palette.trim} />
+          {hairStyle === 'crested' && (
+            <>
+              <rect x="7" y="0" width="2" height="1" fill={palette.accent} />
+              <rect x="7" y="1" width="2" height="2" fill={palette.trim} />
+            </>
+          )}
+          {hairStyle === 'cropped' && (
+            <rect x="5" y="4" width="6" height="1" fill="#451a03" />
+          )}
         </>
       )}
+
       {avatarClass === 'ranger' && (
         <>
           <rect x="5" y="1" width="6" height="2" fill={palette.primary} />
           <rect x="4" y="3" width="8" height="2" fill={palette.trim} />
-          <rect x="11" y="1" width="2" height="2" fill="#fde047" />
+          {hairStyle === 'crested' && (
+            <rect x="11" y="1" width="2" height="2" fill="#fde047" />
+          )}
+          {hairStyle === 'cropped' && (
+            <rect x="5" y="4" width="6" height="1" fill="#78350f" />
+          )}
         </>
       )}
+
       {avatarClass === 'mage' && (
         <>
-          <rect x="7" y="0" width="2" height="2" fill={palette.trim} />
+          {hairStyle === 'crested' && (
+            <rect x="7" y="0" width="2" height="2" fill={palette.trim} />
+          )}
           <rect x="5" y="2" width="6" height="2" fill={palette.primary} />
           <rect x="3" y="4" width="10" height="1" fill={palette.trim} />
         </>
       )}
+
       {avatarClass === 'monk' && (
         <>
-          <rect x="5" y="2" width="6" height="2" fill="#78350f" />
+          <rect
+            x="5"
+            y="2"
+            width="6"
+            height="2"
+            fill={hairStyle === 'cropped' ? '#451a03' : '#78350f'}
+          />
           <rect x="4" y="3" width="8" height="1" fill={palette.trim} />
+          {hairStyle === 'crested' && (
+            <rect x="7" y="1" width="2" height="1" fill="#78350f" />
+          )}
+        </>
+      )}
+
+      {/* Hood Overlay when Hooded Style Selected */}
+      {hairStyle === 'hooded' && (
+        <>
+          <rect x="4" y="2" width="8" height="2" fill={palette.primary} />
+          <rect x="4" y="4" width="1" height="4" fill={palette.primary} />
+          <rect x="11" y="4" width="1" height="4" fill={palette.primary} />
+          <rect x="5" y="4" width="6" height="1" fill={palette.trim} />
         </>
       )}
 
       {/* Face & Eyes */}
-      <rect x="5" y="5" width="6" height="3" fill="#fed7aa" />
+      <rect x="5" y="5" width="6" height="3" fill={skin.base} />
+      <rect x="5" y="7" width="6" height="1" fill={skin.shade} />
       <rect x="6" y="6" width="1" height="1" fill="#0f172a" />
       <rect x="9" y="6" width="1" height="1" fill="#0f172a" />
 
-      {/* Tunic / Armor */}
-      <rect x="4" y="8" width="8" height="4" fill={palette.primary} />
-      <rect x="7" y="8" width="2" height="4" fill={palette.trim} />
+      {/* Tunic / Armor & Arms per Body Type */}
+      {isFemale ? (
+        <>
+          {/* Contoured Torso & Waist */}
+          <rect x="5" y="8" width="6" height="3" fill={palette.primary} />
+          <rect x="4" y="11" width="8" height="1" fill={palette.primary} />
+          <rect x="7" y="8" width="2" height="4" fill={palette.trim} />
+          <rect x="6" y="10" width="4" height="1" fill={palette.accent} />
+          {/* Slimmer Arms */}
+          <rect x="3" y="8" width="2" height="3" fill={skin.base} />
+          <rect x="11" y="8" width="2" height="3" fill={skin.base} />
+        </>
+      ) : (
+        <>
+          {/* Broader Torso & Shoulders */}
+          <rect x="4" y="8" width="8" height="4" fill={palette.primary} />
+          <rect x="7" y="8" width="2" height="4" fill={palette.trim} />
+          {/* Broader Arms */}
+          <rect x="2" y="8" width="2" height="3" fill={skin.base} />
+          <rect x="12" y="8" width="2" height="3" fill={skin.base} />
+        </>
+      )}
 
-      {/* Arms */}
-      <rect x="2" y="8" width="2" height="3" fill="#fed7aa" />
-      <rect x="12" y="8" width="2" height="3" fill="#fed7aa" />
+      {/* Equipped Armor Overlay (Chest Plate, Belt & Greave Cuffs) */}
+      {equippedArmor && (
+        <g>
+          {isFemale ? (
+            <>
+              <rect x="5" y="8" width="6" height="2" fill={armorColors.primary} />
+              <rect x="4" y="11" width="8" height="1" fill={armorColors.trim} />
+              <rect x="7" y="9" width="2" height="1" fill={armorColors.trim} />
+            </>
+          ) : (
+            <>
+              <rect x="4" y="8" width="8" height="2" fill={armorColors.primary} />
+              <rect x="4" y="11" width="8" height="1" fill={armorColors.trim} />
+              <rect x="7" y="8" width="2" height="2" fill={armorColors.trim} />
+            </>
+          )}
+          {/* Greave / Boot Cuffs */}
+          <rect x="5" y="12" width="2" height="1" fill={armorColors.primary} />
+          <rect x="9" y="12" width="2" height="1" fill={armorColors.primary} />
+        </g>
+      )}
 
       {/* Boots */}
       <rect x="5" y="12" width="2" height="3" fill="#334155" />
       <rect x="9" y="12" width="2" height="3" fill="#334155" />
+
+      {/* Re-apply Greave Trim over Boots when Armor is Equipped */}
+      {equippedArmor && (
+        <g>
+          <rect x="5" y="12" width="2" height="1" fill={armorColors.primary} />
+          <rect x="9" y="12" width="2" height="1" fill={armorColors.primary} />
+        </g>
+      )}
+
+      {/* Equipped Weapon on Right */}
+      {equippedWeapon && (
+        <g>
+          {/* Blade pointing upward */}
+          <rect x="14" y="3" width="1" height="5" fill={weaponColors.primary} />
+          <rect x="14" y="2" width="1" height="1" fill="#f8fafc" />
+          {/* Crossguard & Grip */}
+          <rect x="13" y="8" width="3" height="1" fill={weaponColors.trim} />
+          <rect x="14" y="9" width="1" height="2" fill="#7c2d12" />
+        </g>
+      )}
     </svg>
   );
 };

@@ -385,6 +385,9 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
               <PixelHeroAvatar
                 avatarClass="mage"
                 avatarColor="amethyst"
+                bodyType="male"
+                skinTone="warm_fair"
+                hairStyle="hooded"
                 className="h-9 w-9 animate-pixel-bob"
               />
             </div>

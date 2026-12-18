@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Dumbbell,
   Shield,
@@ -9,7 +9,7 @@ import {
   Sparkles,
   Crown,
 } from 'lucide-react';
-import type { GameMode, PlayerProfile } from '../db/fitquestDb';
+import { db, type GameMode, type LocalInventoryItem, type PlayerProfile } from '../db/fitquestDb';
 import { PixelHeroAvatar, PixelSlimeBoss, PixelSwordIcon } from './PixelArt';
 
 interface QuestArenaProps {
@@ -46,6 +46,33 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
     BIOME_CLASSES[profile.current_biome] ?? BIOME_CLASSES['Starting Meadow'];
 
   const activeTitle = profile.active_title ?? 'Novice Adventurer';
+
+  const [equippedGear, setEquippedGear] = useState<LocalInventoryItem[]>([]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadEquippedGear() {
+      const items = await db.inventory.where('user_id').equals(profile.id).toArray();
+      if (!active) return;
+
+      const bySlot = new Map<string, LocalInventoryItem>();
+      for (const item of items) {
+        if (item.equipped) {
+          bySlot.set(item.slot, item);
+        }
+      }
+      setEquippedGear(Array.from(bySlot.values()));
+    }
+
+    loadEquippedGear();
+    return () => {
+      active = false;
+    };
+  }, [profile.id, profile.attack, profile.defense, profile.stamina, profile.speed, isAttacking]);
+
+  const equippedWeapon = equippedGear.find((item) => item.slot === 'weapon') ?? null;
+  const equippedArmor = equippedGear.find((item) => item.slot === 'armor') ?? null;
 
   return (
     <div className={`min-h-full ${biomeClass} crt-scanlines px-4 pb-28 pt-3 text-slate-100`}>
@@ -191,7 +218,20 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
             <PixelHeroAvatar
               avatarClass={profile.avatar_class}
               avatarColor={profile.avatar_color}
-              className="h-12 w-12 animate-pixel-bob"
+              bodyType={profile.body_type}
+              skinTone={profile.skin_tone}
+              hairStyle={profile.hair_style}
+              equippedWeapon={
+                equippedWeapon
+                  ? { itemName: equippedWeapon.item_name, rarity: equippedWeapon.rarity }
+                  : null
+              }
+              equippedArmor={
+                equippedArmor
+                  ? { itemName: equippedArmor.item_name, rarity: equippedArmor.rarity }
+                  : null
+              }
+              className="h-14 w-14 animate-pixel-bob"
             />
           </div>
 

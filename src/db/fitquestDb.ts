@@ -33,6 +33,9 @@ export interface PlayerProfile {
   active_title?: string;
   avatar_class?: AvatarClass;
   avatar_color?: AvatarColor;
+  body_type?: 'male' | 'female';
+  skin_tone?: 'porcelain' | 'warm_fair' | 'olive' | 'bronze' | 'deep';
+  hair_style?: 'crested' | 'flowing' | 'cropped' | 'hooded';
 }
 
 export interface LocalWorkoutLog {

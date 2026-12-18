@@ -22,7 +22,18 @@ import {
   type PlayerProfile,
 } from '../db/fitquestDb';
 import { pullRemoteWorkoutLogs } from '../lib/syncWorkoutLogs';
-import { PixelHeroAvatar, PixelShieldIcon, PixelSwordIcon } from './PixelArt';
+import {
+  PixelHeroAvatar,
+  PixelShieldIcon,
+  PixelSwordIcon,
+  type AvatarBodyType,
+  type AvatarHairStyle,
+  type AvatarSkinTone,
+} from './PixelArt';
+
+export type HeroBodyType = AvatarBodyType;
+export type HeroSkinTone = AvatarSkinTone;
+export type HeroHairStyle = AvatarHairStyle;
 
 interface ProfileScreenProps {
   profile: PlayerProfile;
@@ -44,6 +55,26 @@ const AVATAR_COLORS: { id: AvatarColor; label: string; swatch: string }[] = [
   { id: 'emerald', label: 'EMERALD', swatch: 'bg-emerald-600' },
   { id: 'azure', label: 'AZURE', swatch: 'bg-sky-500' },
   { id: 'amethyst', label: 'AMETHYST', swatch: 'bg-purple-600' },
+];
+
+const BODY_TYPES: { id: HeroBodyType; label: string }[] = [
+  { id: 'male', label: 'MALE' },
+  { id: 'female', label: 'FEMALE' },
+];
+
+const SKIN_TONES: { id: HeroSkinTone; swatch: string }[] = [
+  { id: 'porcelain', swatch: 'bg-[#fce4d6]' },
+  { id: 'warm_fair', swatch: 'bg-[#fed7aa]' },
+  { id: 'olive', swatch: 'bg-[#c59462]' },
+  { id: 'bronze', swatch: 'bg-[#8d5524]' },
+  { id: 'deep', swatch: 'bg-[#4a2c18]' },
+];
+
+const HAIR_STYLES: { id: HeroHairStyle; label: string }[] = [
+  { id: 'crested', label: 'CRESTED' },
+  { id: 'flowing', label: 'FLOWING' },
+  { id: 'cropped', label: 'CROPPED' },
+  { id: 'hooded', label: 'HOODED' },
 ];
 
 const FITNESS_GOALS: { id: FitnessGoal; label: string; desc: string }[] = [
@@ -196,11 +227,26 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
   onRestartTutorial,
   onSignOut,
 }) => {
+  const extProfile = profile as PlayerProfile & {
+    body_type?: HeroBodyType;
+    skin_tone?: HeroSkinTone;
+    hair_style?: HeroHairStyle;
+  };
+
   const [equippedGear, setEquippedGear] = useState<LocalInventoryItem[]>([]);
   const [workoutLogs, setWorkoutLogs] = useState<LocalWorkoutLog[]>([]);
   const [savingField, setSavingField] = useState<string | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyFilter, setHistoryFilter] = useState<'all' | ExerciseCategory>('all');
+  const [bodyType, setBodyType] = useState<HeroBodyType>(extProfile.body_type ?? 'male');
+  const [skinTone, setSkinTone] = useState<HeroSkinTone>(extProfile.skin_tone ?? 'warm_fair');
+  const [hairStyle, setHairStyle] = useState<HeroHairStyle>(extProfile.hair_style ?? 'crested');
+
+  useEffect(() => {
+    setBodyType(extProfile.body_type ?? 'male');
+    setSkinTone(extProfile.skin_tone ?? 'warm_fair');
+    setHairStyle(extProfile.hair_style ?? 'crested');
+  }, [extProfile.body_type, extProfile.skin_tone, extProfile.hair_style]);
 
   useEffect(() => {
     let active = true;
@@ -237,11 +283,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
 
   const handleFieldUpdate = async (
     key: string,
-    updates: Partial<PlayerProfile>
+    updates: Partial<PlayerProfile> & {
+      body_type?: HeroBodyType;
+      skin_tone?: HeroSkinTone;
+      hair_style?: HeroHairStyle;
+    }
   ) => {
+    if (updates.body_type) setBodyType(updates.body_type);
+    if (updates.skin_tone) setSkinTone(updates.skin_tone);
+    if (updates.hair_style) setHairStyle(updates.hair_style);
+
     setSavingField(key);
     try {
-      await onUpdateProfile(updates);
+      await onUpdateProfile(updates as Partial<PlayerProfile>);
     } finally {
       setSavingField(null);
     }
@@ -271,6 +325,15 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
       ? workoutLogs
       : workoutLogs.filter((entry) => entry.category === historyFilter);
 
+  const equippedWeapon = useMemo(
+    () => equippedGear.find((item) => item.slot === 'weapon') ?? null,
+    [equippedGear]
+  );
+  const equippedArmor = useMemo(
+    () => equippedGear.find((item) => item.slot === 'armor') ?? null,
+    [equippedGear]
+  );
+
   return (
     <div
       className="space-y-4 px-4 pt-4 pb-28 scroll-pb-28"
@@ -289,6 +352,19 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
             <PixelHeroAvatar
               avatarClass={activeAvatarClass}
               avatarColor={activeAvatarColor}
+              bodyType={bodyType}
+              skinTone={skinTone}
+              hairStyle={hairStyle}
+              equippedWeapon={
+                equippedWeapon
+                  ? { itemName: equippedWeapon.item_name, rarity: equippedWeapon.rarity }
+                  : null
+              }
+              equippedArmor={
+                equippedArmor
+                  ? { itemName: equippedArmor.item_name, rarity: equippedArmor.rarity }
+                  : null
+              }
               className="h-14 w-14 animate-pixel-bob"
             />
           </div>
@@ -364,6 +440,94 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
                   }`}
                 >
                   {cls.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Body Type Selector */}
+        <div>
+          <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+            BODY TYPE
+          </label>
+          <div className="grid grid-cols-2 gap-1.5">
+            {BODY_TYPES.map((bt) => {
+              const selected = bodyType === bt.id;
+              return (
+                <button
+                  key={bt.id}
+                  type="button"
+                  disabled={savingField === 'body_type'}
+                  onClick={() =>
+                    handleFieldUpdate('body_type', { body_type: bt.id })
+                  }
+                  className={`border-2 py-2 font-pixel-title text-[8px] transition ${
+                    selected
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  {bt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Skin Tone Selector */}
+        <div>
+          <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+            SKIN TONE
+          </label>
+          <div className="grid grid-cols-5 gap-1.5">
+            {SKIN_TONES.map((tone) => {
+              const selected = skinTone === tone.id;
+              return (
+                <button
+                  key={tone.id}
+                  type="button"
+                  disabled={savingField === 'skin_tone'}
+                  aria-label={tone.id.replace('_', ' ')}
+                  onClick={() =>
+                    handleFieldUpdate('skin_tone', { skin_tone: tone.id })
+                  }
+                  className={`flex items-center justify-center border-2 py-2 transition ${
+                    selected
+                      ? 'border-amber-200 bg-slate-800'
+                      : 'border-slate-700 bg-slate-950 hover:border-slate-500'
+                  }`}
+                >
+                  <span className={`h-4 w-4 border border-white/60 ${tone.swatch}`} />
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Hair / Helm Style Selector */}
+        <div>
+          <label className="mb-1.5 block font-pixel-title text-[8px] text-amber-300">
+            HAIR &amp; HELM STYLE
+          </label>
+          <div className="grid grid-cols-4 gap-1.5">
+            {HAIR_STYLES.map((style) => {
+              const selected = hairStyle === style.id;
+              return (
+                <button
+                  key={style.id}
+                  type="button"
+                  disabled={savingField === 'hair_style'}
+                  onClick={() =>
+                    handleFieldUpdate('hair_style', { hair_style: style.id })
+                  }
+                  className={`border-2 py-2 font-pixel-title text-[8px] transition ${
+                    selected
+                      ? 'border-amber-200 bg-amber-500 text-slate-950'
+                      : 'border-slate-700 bg-slate-950 text-slate-200 hover:border-slate-500'
+                  }`}
+                >
+                  {style.label}
                 </button>
               );
             })}
