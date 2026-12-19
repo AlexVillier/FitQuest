@@ -5,6 +5,7 @@ export type GameMode = 'training' | 'adventure';
 export type ExerciseCategory = 'upper' | 'lower' | 'cardio' | 'core_mobility' | 'full_body';
 export type AvatarClass = 'knight' | 'ranger' | 'mage' | 'monk';
 export type AvatarColor = 'gold' | 'crimson' | 'emerald' | 'azure' | 'amethyst';
+export type FriendshipStatus = 'pending' | 'accepted' | 'declined';
 
 export interface PlayerProfile {
   id: string;
@@ -105,6 +106,16 @@ export interface LocalExercisePreset {
   synced: number;
 }
 
+export interface LocalFriendship {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+  updated_at: string;
+  synced: number;
+}
+
 class FitQuestDatabase extends Dexie {
   profiles!: Table<PlayerProfile, string>;
   pendingSyncs!: Table<PendingProfileSync, number>;
@@ -112,16 +123,19 @@ class FitQuestDatabase extends Dexie {
   inventory!: Table<LocalInventoryItem, number>;
   weeklyChallenges!: Table<LocalWeeklyChallenge, string>;
   exercisePresets!: Table<LocalExercisePreset, number>;
+  friendships!: Table<LocalFriendship, string>;
 
   constructor() {
     super('FitQuestDB');
-    this.version(5).stores({
+
+    this.version(6).stores({
       profiles: 'id, username',
       pendingSyncs: '++id, user_id, created_at',
       workoutLogs: '++local_id, user_id, exercise_name, synced, created_at',
       inventory: '++local_id, user_id, equipped, synced',
       weeklyChallenges: 'id, player_1_id, player_2_id, status, synced',
       exercisePresets: '++local_id, user_id, category, last_used_at, synced',
+      friendships: 'id, requester_id, addressee_id, status, synced',
     });
   }
 }
