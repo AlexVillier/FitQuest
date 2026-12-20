@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Sparkles, CheckSquare, Square, Coins, ShoppingBag } from 'lucide-react';
 import { db, type LocalInventoryItem, type PlayerProfile } from '../db/fitquestDb';
-import { calculateSellPrice, generateShopListings, SELL_VALUE_RATIO, type ShopGearListing } from '../lib/gameEngine';
+import { calculateSellPrice, generateShopListings, type ShopGearListing } from '../lib/gameEngine';
 import { supabase } from '../lib/supabase';
 import { PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 

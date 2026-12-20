@@ -4,6 +4,7 @@ import { supabase } from './supabase';
 export interface WeeklyVictoryReward {
   challengeId: string;
   titleAwarded: string;
+  goldAwarded: number;
   bonusItem: LocalInventoryItem;
 }
 
@@ -28,12 +29,28 @@ const TROPHY_ITEMS: Array<{
   { name: "Crown of Vitality", slot: 'armor', stat: 'hp' },
 ];
 
+export function calculateWeeklyGoldReward(
+  challenge: LocalWeeklyChallenge,
+  playerLevel: number,
+  rarity: LocalInventoryItem['rarity']
+): number {
+  const safeLevel = Math.max(1, playerLevel);
+  const targetSum = Math.max(
+    1,
+    Number(challenge.p1_goal_target || 0) + Number(challenge.p2_goal_target || 0)
+  );
+  const rarityBonus = rarity === 'Mythic' ? 1.5 : rarity === 'Epic' ? 1.25 : 1;
+  const targetBonus = Math.min(2, 1 + Math.log10(targetSum + 1) * 0.35);
+
+  return Math.max(35, Math.round((65 + safeLevel * 24) * rarityBonus * targetBonus));
+}
+
 export async function claimWeeklyChallengeVictory(
   challenge: LocalWeeklyChallenge,
   profile: PlayerProfile,
   updateProfile: (patch: Partial<PlayerProfile>) => Promise<void>
 ): Promise<WeeklyVictoryReward> {
-  // Pick deterministic title & relic from challenge ID + player level
+  // Pick deterministic title, relic & gold payout from challenge ID + player level
   const hash = challenge.id
     .split('')
     .reduce((acc, ch) => acc + ch.charCodeAt(0), profile.level);
@@ -47,6 +64,7 @@ export async function claimWeeklyChallengeVictory(
 
   const rarityMultiplier = rarity === 'Mythic' ? 3 : rarity === 'Epic' ? 2 : 1.5;
   const bonusValue = Math.max(3, Math.round((3 + profile.level * 1.2) * rarityMultiplier));
+  const goldAwarded = calculateWeeklyGoldReward(challenge, profile.level, rarity);
 
   const newItem: LocalInventoryItem = {
     user_id: profile.id,
@@ -55,6 +73,7 @@ export async function claimWeeklyChallengeVictory(
     rarity,
     bonus_stat: template.stat,
     bonus_value: bonusValue,
+    purchase_price: null,
     equipped: false,
     synced: 0,
   };
@@ -69,8 +88,12 @@ export async function claimWeeklyChallengeVictory(
     reward_claimed: 1,
   });
 
-  // Apply earned title to player profile
-  await updateProfile({ active_title: titleAwarded });
+  // Apply earned title + gold reward in one profile update
+  const nextGold = Number(profile.gold ?? 0) + goldAwarded;
+  await updateProfile({
+    active_title: titleAwarded,
+    gold: nextGold,
+  });
 
   // Push item to Supabase immediately if online
   if (navigator.onLine) {
@@ -83,6 +106,7 @@ export async function claimWeeklyChallengeVictory(
         rarity: savedItem.rarity,
         bonus_stat: savedItem.bonus_stat,
         bonus_value: savedItem.bonus_value,
+        purchase_price: null,
         equipped: false,
       })
       .select('id')
@@ -91,7 +115,7 @@ export async function claimWeeklyChallengeVictory(
     if (!error && data && localId) {
       await db.inventory.update(localId, {
         synced: 1,
-        remote_id: data.id as string,
+        remote_id: String(data.id),
       });
     }
   }
@@ -99,6 +123,7 @@ export async function claimWeeklyChallengeVictory(
   return {
     challengeId: challenge.id,
     titleAwarded,
+    goldAwarded,
     bonusItem: savedItem,
   };
 }

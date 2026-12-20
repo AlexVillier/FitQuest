@@ -14,6 +14,7 @@ import {
   Send,
   Crown,
   MapPin,
+  Coins,
 } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import type { LocalWorkoutLog, PlayerProfile } from '../db/fitquestDb';
@@ -705,6 +706,13 @@ export const RivalsScreen: React.FC<RivalsScreenProps> = ({ profile }) => {
                     <span>{c.status === 'completed' ? 'VICTORY' : 'ACTIVE'}</span>
                   </span>
                 </div>
+
+                {c.status === 'completed' && (
+                  <div className="flex items-center gap-1.5 border border-emerald-500/30 bg-emerald-950/40 px-2.5 py-1 text-xs text-emerald-200">
+                    <Coins className="h-3.5 w-3.5 shrink-0 text-amber-300" />
+                    <span>Title, trophy relic &amp; guild gold bounty claimed</span>
+                  </div>
+                )}
 
                 <div className="space-y-1">
                   <div className="flex justify-between">

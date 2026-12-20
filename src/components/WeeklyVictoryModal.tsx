@@ -1,5 +1,5 @@
 import React from 'react';
-import { Trophy, Crown, Sparkles } from 'lucide-react';
+import { Trophy, Crown, Sparkles, Coins } from 'lucide-react';
 import type { WeeklyVictoryReward } from '../lib/weeklyReward';
 import { PixelShieldIcon, PixelSwordIcon } from './PixelArt';
 
@@ -14,7 +14,7 @@ export const WeeklyVictoryModal: React.FC<WeeklyVictoryModalProps> = ({
 }) => {
   if (!reward) return null;
 
-  const { titleAwarded, bonusItem } = reward;
+  const { titleAwarded, goldAwarded, bonusItem } = reward;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/85 px-4">
@@ -34,14 +34,26 @@ export const WeeklyVictoryModal: React.FC<WeeklyVictoryModalProps> = ({
             You reached 100% of your weekly goal! The Guild bestows upon you:
           </p>
 
-          {/* Earned Title Plaque */}
-          <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] p-3 text-center">
-            <div className="flex items-center justify-center gap-1.5 font-pixel-title text-[8px] text-[#5c3612]">
-              <Crown className="h-3.5 w-3.5 text-amber-800" />
-              <span>TITLE UNLOCKED & EQUIPPED</span>
+          {/* Earned Title & Gold Bounty */}
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+            <div className="border-2 border-[#7c4d1e] bg-[#ead3a3] p-3 text-center">
+              <div className="flex items-center justify-center gap-1.5 font-pixel-title text-[8px] text-[#5c3612]">
+                <Crown className="h-3.5 w-3.5 text-amber-800" />
+                <span>TITLE UNLOCKED</span>
+              </div>
+              <div className="mt-1.5 font-pixel-title text-[10px] text-amber-950">
+                “{titleAwarded}”
+              </div>
             </div>
-            <div className="mt-1.5 font-pixel-title text-xs text-amber-950">
-              “{titleAwarded}”
+
+            <div className="border-2 border-[#7c4d1e] bg-[#2a1a0e] p-3 text-center text-amber-100">
+              <div className="flex items-center justify-center gap-1.5 font-pixel-title text-[8px] text-amber-300">
+                <Coins className="h-3.5 w-3.5" />
+                <span>GUILD BOUNTY</span>
+              </div>
+              <div className="mt-1.5 font-pixel-title text-xs text-amber-300">
+                +{goldAwarded}G
+              </div>
             </div>
           </div>
 
