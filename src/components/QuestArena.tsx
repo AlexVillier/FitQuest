@@ -9,6 +9,7 @@ import {
   Sparkles,
   Crown,
   Swords,
+  Coins,
 } from 'lucide-react';
 import { db, type GameMode, type LocalInventoryItem, type PlayerProfile } from '../db/fitquestDb';
 import type { CombatOutcome } from '../hooks/useWorkoutLogger';
@@ -215,17 +216,23 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
 
   return (
     <div className={`min-h-full ${biome.wrapperClass} crt-scanlines px-4 pb-28 pt-3 text-slate-100`}>
-      {/* Biome & Distance Odometer Bar */}
-      <div className="rpg-window-steel mb-4 flex items-center justify-between px-3.5 py-2">
-        <div className="flex items-center gap-2">
-          <MapPin className="h-4 w-4 text-emerald-400" />
-          <span className="font-pixel-title text-[10px] text-amber-200">
+      {/* Biome, Gold & Distance Odometer Bar */}
+      <div className="rpg-window-steel mb-4 flex items-center justify-between gap-2 px-3.5 py-2">
+        <div className="flex min-w-0 items-center gap-2">
+          <MapPin className="h-4 w-4 shrink-0 text-emerald-400" />
+          <span className="truncate font-pixel-title text-[10px] text-amber-200">
             {profile.current_biome}
           </span>
         </div>
-        <span className="border border-emerald-400/50 bg-emerald-950/90 px-2 py-0.5 font-pixel-title text-[9px] text-emerald-300">
-          {formatDistance(Number(profile.total_distance_km || 0), unitPrefs.distanceUnit, 1)}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span className="flex items-center gap-1 border border-amber-400/60 bg-amber-950/90 px-2 py-0.5 font-pixel-title text-[9px] text-amber-300">
+            <Coins className="h-3.5 w-3.5 shrink-0" />
+            <span>{Number(profile.gold ?? 0)}G</span>
+          </span>
+          <span className="border border-emerald-400/50 bg-emerald-950/90 px-2 py-0.5 font-pixel-title text-[9px] text-emerald-300">
+            {formatDistance(Number(profile.total_distance_km || 0), unitPrefs.distanceUnit, 1)}
+          </span>
+        </div>
       </div>
 
       {/* Mode Switcher: Adventure vs. Training Dojo */}

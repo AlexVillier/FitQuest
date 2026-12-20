@@ -9,7 +9,7 @@ import {
   type LocalWeeklyChallenge,
 } from '../db/fitquestDb';
 import { applyWorkoutToChallenge } from '../lib/challengeProgress';
-import { generateLootDrop, processWorkout } from '../lib/gameEngine';
+import { generateGoldDrop, processWorkout } from '../lib/gameEngine';
 import { evaluateExercisePersonalBest } from '../lib/personalBests';
 import {
   applyStatLevelUps,
@@ -45,6 +45,7 @@ export interface CombatOutcome {
   specializedStat: string;
   enemyDefeated: boolean;
   defeatedEnemyName?: string;
+  goldEarned: number;
   lootDropped?: LocalInventoryItem;
   biomeUnlocked?: string;
 }
@@ -102,6 +103,24 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         .toArray();
 
       for (const item of unsyncedLoot) {
+        if (item.remote_id) {
+          // Existing server row: UPDATE instead of INSERT
+          const { error } = await supabase
+            .from('inventory')
+            .update({
+              equipped: item.equipped,
+              purchase_price: item.purchase_price ?? null,
+            })
+            .eq('id', item.remote_id)
+            .eq('user_id', profile.id);
+
+          if (!error && item.local_id) {
+            await db.inventory.update(item.local_id, { synced: 1 });
+          }
+          continue;
+        }
+
+        // Brand-new local-only row: INSERT once
         const { data, error } = await supabase
           .from('inventory')
           .insert({
@@ -111,6 +130,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
             rarity: item.rarity,
             bonus_stat: item.bonus_stat,
             bonus_value: item.bonus_value,
+            purchase_price: item.purchase_price ?? null,
             equipped: item.equipped,
           })
           .select('id')
@@ -119,7 +139,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         if (!error && data && item.local_id) {
           await db.inventory.update(item.local_id, {
             synced: 1,
-            remote_id: data.id,
+            remote_id: String(data.id),
           });
         }
       }
@@ -164,7 +184,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
     []
   );
 
-  // 3. Main action: log workout, apply XP/combat, drop loot, and queue sync
+  // 3. Main action: log workout, apply XP/combat, award gold on defeat, and queue sync
   const logWorkout = useCallback(
     async ({
       exerciseName,
@@ -246,10 +266,10 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         const biomeUnlocked =
           newBiome !== profile.current_biome ? newBiome : undefined;
 
-        // Adventure Mode combat & loot check
+        // Adventure Mode combat & gold reward check
         let enemyDefeated = false;
         let defeatedEnemyName: string | undefined;
-        let lootDropped: LocalInventoryItem | undefined;
+        let goldEarned = 0;
         let enemyPatch: Partial<PlayerProfile> = {};
 
         if (!isTraining) {
@@ -258,23 +278,13 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           if (remainingEnemyHp <= 0) {
             enemyDefeated = true;
             defeatedEnemyName = profile.enemy_name;
+            goldEarned = generateGoldDrop(profile.enemy_level);
 
-            const rawLoot = generateLootDrop(profile.enemy_level);
-            const newItem: LocalInventoryItem = {
-              user_id: profile.id,
-              item_name: rawLoot.item_name,
-              slot: rawLoot.slot as LocalInventoryItem['slot'],
-              rarity: rawLoot.rarity as LocalInventoryItem['rarity'],
-              bonus_stat: rawLoot.bonus_stat as LocalInventoryItem['bonus_stat'],
-              bonus_value: rawLoot.bonus_value,
-              equipped: false,
-              synced: 0,
+            const nextGold = Number(profile.gold ?? 0) + goldEarned;
+            enemyPatch = {
+              ...spawnNextEnemy(profile.enemy_level + 1, newBiome),
+              gold: nextGold,
             };
-
-            const localId = await db.inventory.add(newItem);
-            lootDropped = { ...newItem, local_id: localId };
-
-            enemyPatch = spawnNextEnemy(profile.enemy_level + 1, newBiome);
           } else {
             enemyPatch = { enemy_hp_current: remainingEnemyHp };
           }
@@ -329,7 +339,7 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
           specializedStat: result.specializedStat,
           enemyDefeated,
           defeatedEnemyName,
-          lootDropped,
+          goldEarned,
           biomeUnlocked,
         };
 

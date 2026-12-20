@@ -10,6 +10,7 @@ import {
   ChevronRight,
   X,
   Flame,
+  Coins,
 } from 'lucide-react';
 import {
   db,
@@ -403,8 +404,13 @@ export const ProfileScreen: React.FC<ProfileScreenProps> = ({
               <span className="truncate">{activeTitle}</span>
             </div>
 
-            <div className="mt-1 flex items-center gap-3 font-pixel-title text-[8px] text-slate-300">
+            <div className="mt-1 flex flex-wrap items-center gap-2.5 font-pixel-title text-[8px] text-slate-300">
               <span>{workoutLogs.length} WORKOUTS</span>
+              <span>•</span>
+              <span className="inline-flex items-center gap-1 text-amber-300">
+                <Coins className="h-3 w-3" />
+                <span>{Number(profile.gold ?? 0)}G</span>
+              </span>
               <span>•</span>
               <span>
                 {formatDistance(

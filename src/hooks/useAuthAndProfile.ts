@@ -29,11 +29,35 @@ export function useAuthAndProfile() {
 
     if (queued.length === 0) return;
 
-    // Merge patches in chronological order
-    const mergedPatch = queued.reduce<Partial<PlayerProfile>>(
-      (acc, entry) => ({ ...acc, ...entry.patch }),
-      {}
+    // 1. Merge non-gold patches in chronological order
+    const mergedPatch = queued.reduce<Partial<PlayerProfile>>((acc, entry) => {
+      const { gold: _ignoredGold, ...rest } = entry.patch;
+      return { ...acc, ...rest };
+    }, {});
+
+    // 2. Sum offline gold deltas instead of overwriting with a stale absolute value
+    const totalGoldDelta = queued.reduce(
+      (sum, entry) => sum + (Number(entry.gold_delta) || 0),
+      0
     );
+
+    if (totalGoldDelta !== 0) {
+      const { data: latestRow, error: readError } = await supabase
+        .from('profiles')
+        .select('gold')
+        .eq('id', userId)
+        .single();
+
+      if (readError) return; // Keep queue intact and retry next sync
+
+      const remoteGold = Number.isFinite(Number(latestRow?.gold))
+        ? Number(latestRow.gold)
+        : 0;
+
+      mergedPatch.gold = Math.max(0, remoteGold + totalGoldDelta);
+    }
+
+    if (Object.keys(mergedPatch).length === 0) return;
 
     const { error: updateError } = await supabase
       .from('profiles')
@@ -78,7 +102,11 @@ export function useAuthAndProfile() {
         }
 
         if (data) {
-          const remoteProfile = data as PlayerProfile;
+          const raw = data as PlayerProfile;
+          const remoteProfile: PlayerProfile = {
+            ...raw,
+            gold: Number.isFinite(Number(raw.gold)) ? Number(raw.gold) : 0,
+          };
           await db.profiles.put(remoteProfile);
           setProfile(remoteProfile);
         }
@@ -106,10 +134,16 @@ export function useAuthAndProfile() {
       await db.profiles.put(optimistic);
       setProfile(optimistic);
 
+      const goldDelta =
+        typeof patch.gold === 'number'
+          ? patch.gold - Number(currentLocal.gold ?? 0)
+          : undefined;
+
       if (!navigator.onLine) {
         await db.pendingSyncs.add({
           user_id: user.id,
           patch,
+          gold_delta: goldDelta,
           created_at: Date.now(),
         });
         return;
@@ -124,10 +158,10 @@ export function useAuthAndProfile() {
       setSyncing(false);
 
       if (updateError) {
-        // Queue for retry if network failed mid-request
         await db.pendingSyncs.add({
           user_id: user.id,
           patch,
+          gold_delta: goldDelta,
           created_at: Date.now(),
         });
         setError(updateError.message);

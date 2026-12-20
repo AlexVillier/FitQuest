@@ -31,6 +31,7 @@ export interface PlayerProfile {
   enemy_hp_max: number;
   enemy_level: number;
   last_workout_at: string;
+  gold: number;
   active_title?: string;
   avatar_class?: AvatarClass;
   avatar_color?: AvatarColor;
@@ -67,6 +68,7 @@ export interface LocalInventoryItem {
   bonus_value: number;
   equipped: boolean;
   synced: number; // 0 = pending upload, 1 = synced
+  purchase_price?: number | null;
 }
 
 export interface PendingProfileSync {
@@ -74,6 +76,7 @@ export interface PendingProfileSync {
   user_id: string;
   patch: Partial<PlayerProfile>;
   created_at: number;
+  gold_delta?: number;
 }
 
 export interface LocalWeeklyChallenge {
@@ -128,9 +131,9 @@ class FitQuestDatabase extends Dexie {
   constructor() {
     super('FitQuestDB');
 
-    this.version(6).stores({
+    this.version(7).stores({
       profiles: 'id, username',
-      pendingSyncs: '++id, user_id, created_at',
+      pendingSyncs: '++id, user_id, created_at, gold_delta',
       workoutLogs: '++local_id, user_id, exercise_name, synced, created_at',
       inventory: '++local_id, user_id, equipped, synced',
       weeklyChallenges: 'id, player_1_id, player_2_id, status, synced',

@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { X, Trophy, Sparkles, Compass, Plus, ListFilter, Trash2 } from 'lucide-react';
+import { X, Trophy, Sparkles, Compass, Plus, ListFilter, Trash2, Coins } from 'lucide-react';
 import type { ExerciseCategory, LocalExercisePreset } from '../db/fitquestDb';
 import type { CombatOutcome, LogWorkoutParams } from '../hooks/useWorkoutLogger';
 import {
@@ -354,9 +354,17 @@ export const WorkoutLoggerModal: React.FC<WorkoutLoggerModalProps> = ({
 
               {outcome.enemyDefeated && (
                 <div className="border-2 border-amber-800 bg-amber-900/15 px-2.5 py-1.5">
-                  <div className="flex items-center gap-1.5 font-pixel-title text-[8px] text-amber-950">
-                    <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-800" />
-                    <span>{outcome.defeatedEnemyName} VANQUISHED!</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-1.5 font-pixel-title text-[8px] text-amber-950">
+                      <Trophy className="h-3.5 w-3.5 shrink-0 text-amber-800" />
+                      <span className="truncate">{outcome.defeatedEnemyName} VANQUISHED!</span>
+                    </div>
+                    {outcome.goldEarned > 0 && (
+                      <span className="inline-flex shrink-0 items-center gap-1 border border-amber-800 bg-[#2a1a0e] px-2 py-0.5 font-pixel-title text-[8px] text-amber-300">
+                        <Coins className="h-3 w-3 shrink-0" />
+                        <span>+{outcome.goldEarned}G</span>
+                      </span>
+                    )}
                   </div>
                   {outcome.lootDropped && (
                     <div className="mt-1.5 border-2 border-[#7c4d1e] bg-[#2a1a0e] px-2 py-1 text-xs text-amber-100">
