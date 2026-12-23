@@ -25,6 +25,7 @@ import {
   getUnitPreferences,
   type UnitPreferences,
 } from '../lib/units';
+import { applyWorkoutToActiveQuests } from '../lib/questBoard';
 
 export interface LogWorkoutParams {
   exerciseName: string;
@@ -316,6 +317,15 @@ export function useWorkoutLogger({ profile, updateProfile }: UseWorkoutLoggerPro
         };
         await db.workoutLogs.add(newLog);
         await advanceActiveChallenges(profile.id, canonicalDistanceKm);
+        await applyWorkoutToActiveQuests({
+          userId: profile.id,
+          exerciseName,
+          category,
+          reps,
+          weightLbs: canonicalWeight,
+          distanceKm: canonicalDistanceKm,
+          isPrOrCrit: result.isCritical || pbEval.isPersonalBest,
+        });
 
         // Update profile locally + queue Supabase patch
         await updateProfile({

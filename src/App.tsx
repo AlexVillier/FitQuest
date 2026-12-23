@@ -1,18 +1,20 @@
-import { useState } from 'react';
-import { useAuthAndProfile } from './hooks/useAuthAndProfile';
-import { useCounterAttackCheck } from './hooks/useCounterAttackCheck';
-import { useWorkoutLogger } from './hooks/useWorkoutLogger';
-import { QuestArena } from './components/QuestArena';
+import { useEffect, useState } from 'react';
+import { AuthScreen } from './components/AuthScreen';
+import { QuestBoardModal } from './components/QuestBoardModal';
 import { WorkoutLoggerModal } from './components/WorkoutLoggerModal';
 import { BottomTabBar, type AppTab } from './components/BottomTabBar';
 import { GearScreen } from './components/GearScreen';
 import { RivalsScreen } from './components/RivalsScreen';
-import { AuthScreen } from './components/AuthScreen';
+import { QuestArena } from './components/QuestArena';
 import { WeeklyVictoryModal } from './components/WeeklyVictoryModal';
 import { ProfileScreen } from './components/ProfileScreen';
-import { useTutorial } from './hooks/useTutorial';
-import { TutorialOverlay } from './components/TutorialOverlay';
 import { PwaInstallModal } from './components/PwaInstallModal';
+import { TutorialOverlay } from './components/TutorialOverlay';
+import { useAuthAndProfile } from './hooks/useAuthAndProfile';
+import { useCounterAttackCheck } from './hooks/useCounterAttackCheck';
+import { useTutorial } from './hooks/useTutorial';
+import { useWorkoutLogger } from './hooks/useWorkoutLogger';
+import { syncQuestBoard } from './lib/questBoard';
 
 export function App() {
   const {
@@ -35,6 +37,7 @@ export function App() {
 
   const [activeTab, setActiveTab] = useState<AppTab>('quest');
   const [loggerOpen, setLoggerOpen] = useState(false);
+  const [questBoardOpen, setQuestBoardOpen] = useState(false);
   const [isAttacking, setIsAttacking] = useState(false);
 
   const handleLogWorkout = async (params: Parameters<typeof logWorkout>[0]) => {
@@ -43,6 +46,9 @@ export function App() {
       setIsAttacking(true);
       if ('vibrate' in navigator) navigator.vibrate([40, 30, 80]);
       setTimeout(() => setIsAttacking(false), 350);
+    }
+    if (profile) {
+      void syncQuestBoard(profile);
     }
     return outcome;
   };
@@ -57,6 +63,29 @@ export function App() {
     setActiveTab,
     setLoggerOpen,
   });
+
+  useEffect(() => {
+    if (!profile) return;
+
+    const runQuestSync = () => {
+      void syncQuestBoard(profile);
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        runQuestSync();
+      }
+    };
+
+    runQuestSync();
+    window.addEventListener('online', runQuestSync);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+
+    return () => {
+      window.removeEventListener('online', runQuestSync);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [profile?.id]);
 
   if (loading) {
     return (
@@ -81,7 +110,7 @@ export function App() {
 
   if (!profile) {
     return (
-      <AuthScreen error={error} loading={loading} onSignIn={signIn} onSignUp={signUp}/>
+      <AuthScreen error={error} loading={loading} onSignIn={signIn} onSignUp={signUp} />
     );
   }
 
@@ -116,17 +145,18 @@ export function App() {
           profile={profile}
           onToggleMode={(mode) => void updateProfile({ current_mode: mode })}
           onOpenLogger={() => setLoggerOpen(true)}
+          onOpenQuestBoard={() => setQuestBoardOpen(true)}
           isAttacking={isAttacking}
           combatOutcome={lastOutcome}
         />
       )}
 
       {activeTab === 'gear' && (
-        <GearScreen profile={profile} updateProfile={updateProfile}/>
+        <GearScreen profile={profile} updateProfile={updateProfile} />
       )}
 
       {activeTab === 'rivals' && (
-        <RivalsScreen profile={profile}/>
+        <RivalsScreen profile={profile} />
       )}
 
       {activeTab === 'profile' && (
@@ -137,6 +167,13 @@ export function App() {
           onRestartTutorial={tutorial.restartTutorial}
         />
       )}
+
+      <QuestBoardModal
+        isOpen={questBoardOpen}
+        onClose={() => setQuestBoardOpen(false)}
+        profile={profile}
+        updateProfile={updateProfile}
+      />
 
       <WorkoutLoggerModal
         isOpen={loggerOpen}

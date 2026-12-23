@@ -10,6 +10,7 @@ import {
   Crown,
   Swords,
   Coins,
+  ScrollText,
 } from 'lucide-react';
 import { db, type GameMode, type LocalInventoryItem, type PlayerProfile } from '../db/fitquestDb';
 import type { CombatOutcome } from '../hooks/useWorkoutLogger';
@@ -25,6 +26,7 @@ interface QuestArenaProps {
   profile: PlayerProfile;
   onToggleMode: (mode: GameMode) => void;
   onOpenLogger: () => void;
+  onOpenQuestBoard: () => void;
   isAttacking?: boolean;
   combatOutcome?: CombatOutcome | null;
 }
@@ -75,6 +77,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
   profile,
   onToggleMode,
   onOpenLogger,
+  onOpenQuestBoard,
   isAttacking = false,
   combatOutcome = null,
 }) => {
@@ -236,7 +239,7 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
       </div>
 
       {/* Mode Switcher: Adventure vs. Training Dojo */}
-      <div data-tutorial="quest-modes" className="rpg-window-steel mb-5 grid grid-cols-2 gap-1 p-1">
+      <div data-tutorial="quest-modes" className="rpg-window-steel mb-3 grid grid-cols-2 gap-1 p-1">
         <button
           type="button"
           onClick={() => onToggleMode('adventure')}
@@ -262,6 +265,16 @@ export const QuestArena: React.FC<QuestArenaProps> = ({
           <span>Dojo</span>
         </button>
       </div>
+
+      {/* Guild Quest Board Trigger */}
+      <button
+        type="button"
+        onClick={onOpenQuestBoard}
+        className="rpg-window-steel mb-5 flex w-full items-center justify-center gap-2 py-2.5 font-pixel-title text-[9px] text-amber-300 transition hover:border-amber-300"
+      >
+        <ScrollText className="h-4 w-4 shrink-0" />
+        <span>GUILD QUEST BOARD</span>
+      </button>
 
       {/* Main Arena Stage */}
       {isAdventure ? (

@@ -119,6 +119,43 @@ export interface LocalFriendship {
   synced: number;
 }
 
+export type QuestCadence = 'daily' | 'weekly';
+export type QuestDifficulty = 'easy' | 'medium' | 'hard';
+export type QuestMetricType = 'workouts' | 'reps' | 'weight' | 'distance_km' | 'pr_count';
+export type QuestStatus = 'offered' | 'accepted' | 'completed' | 'claimed' | 'expired';
+
+export interface QuestRewardItem {
+  item_name: string;
+  slot: LocalInventoryItem['slot'];
+  rarity: LocalInventoryItem['rarity'];
+  bonus_stat: LocalInventoryItem['bonus_stat'];
+  bonus_value: number;
+  purchase_price?: number | null;
+}
+
+export interface LocalQuestBoardEntry {
+  id: string; // `${user_id}:${cadence}:${period_key}:${difficulty}`
+  user_id: string;
+  cadence: QuestCadence;
+  period_key: string;
+  difficulty: QuestDifficulty;
+  title: string;
+  description: string;
+  metric_type: QuestMetricType;
+  category?: ExerciseCategory;
+  exercise_name?: string;
+  target_value: number;
+  current_value: number;
+  status: QuestStatus;
+  reward_gold: number;
+  reward_item?: QuestRewardItem | null;
+  accepted_at?: string;
+  completed_at?: string;
+  claimed_at?: string;
+  updated_at: string;
+  synced: number; // 0 = pending, 1 = synced
+}
+
 class FitQuestDatabase extends Dexie {
   profiles!: Table<PlayerProfile, string>;
   pendingSyncs!: Table<PendingProfileSync, number>;
@@ -127,11 +164,12 @@ class FitQuestDatabase extends Dexie {
   weeklyChallenges!: Table<LocalWeeklyChallenge, string>;
   exercisePresets!: Table<LocalExercisePreset, number>;
   friendships!: Table<LocalFriendship, string>;
+  questBoard!: Table<LocalQuestBoardEntry, string>;
 
   constructor() {
     super('FitQuestDB');
 
-    this.version(7).stores({
+    this.version(8).stores({
       profiles: 'id, username',
       pendingSyncs: '++id, user_id, created_at, gold_delta',
       workoutLogs: '++local_id, user_id, exercise_name, synced, created_at',
@@ -139,6 +177,7 @@ class FitQuestDatabase extends Dexie {
       weeklyChallenges: 'id, player_1_id, player_2_id, status, synced',
       exercisePresets: '++local_id, user_id, category, last_used_at, synced',
       friendships: 'id, requester_id, addressee_id, status, synced',
+      questBoard: 'id, user_id, [user_id+cadence+period_key], status, synced',
     });
   }
 }
