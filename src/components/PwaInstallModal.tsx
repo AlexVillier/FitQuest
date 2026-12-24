@@ -70,11 +70,14 @@ interface PwaInstallModalProps {
   delayMs?: number;
   /** Optional hook to suppress while another blocking modal/tutorial is active */
   suppressed?: boolean;
+  /** Called once the prompt is not eligible, installed, or dismissed */
+  onResolved?: () => void;
 }
 
 export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
   delayMs = 800,
   suppressed = false,
+  onResolved,
 }) => {
   const [visible, setVisible] = useState(false);
   const [platform, setPlatform] = useState<PlatformKind>('desktop');
@@ -82,9 +85,20 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
     useState<BeforeInstallPromptEvent | null>(null);
   const [installing, setInstalling] = useState(false);
 
+  const hasShownOrResolvedRef = React.useRef(false);
+  const onResolvedRef = React.useRef(onResolved);
+
   useEffect(() => {
+    onResolvedRef.current = onResolved;
+  }, [onResolved]);
+
+  useEffect(() => {
+    if (hasShownOrResolvedRef.current) return;
+
     if (isRunningAsInstalledPwa() || isDismissedForever()) {
+      hasShownOrResolvedRef.current = true;
       setVisible(false);
+      onResolvedRef.current?.();
       return;
     }
 
@@ -96,16 +110,23 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
     };
 
     const handleAppInstalled = () => {
+      hasShownOrResolvedRef.current = true;
       setDeferredPrompt(null);
       setVisible(false);
+      onResolvedRef.current?.();
     };
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     window.addEventListener('appinstalled', handleAppInstalled);
 
     const timer = window.setTimeout(() => {
+      if (hasShownOrResolvedRef.current) return;
       if (!isRunningAsInstalledPwa() && !isDismissedForever()) {
+        hasShownOrResolvedRef.current = true;
         setVisible(true);
+      } else {
+        hasShownOrResolvedRef.current = true;
+        onResolvedRef.current?.();
       }
     }, delayMs);
 
@@ -135,11 +156,13 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
 
   const handleDismissTemporary = () => {
     setVisible(false);
+    onResolved?.();
   };
 
   const handleDismissForever = () => {
     persistDismissForever();
     setVisible(false);
+    onResolved?.();
   };
 
   const handleNativeInstall = async () => {
@@ -151,6 +174,7 @@ export const PwaInstallModal: React.FC<PwaInstallModalProps> = ({
       if (choice.outcome === 'accepted') {
         setDeferredPrompt(null);
         setVisible(false);
+        onResolved?.();
       }
     } finally {
       setInstalling(false);

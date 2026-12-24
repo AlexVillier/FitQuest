@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { AuthScreen } from './components/AuthScreen';
 import { QuestBoardModal } from './components/QuestBoardModal';
 import { WorkoutLoggerModal } from './components/WorkoutLoggerModal';
@@ -58,11 +58,17 @@ export function App() {
     updateProfile,
   });
 
+  const [pwaResolved, setPwaResolved] = useState(false);
+
   const tutorial = useTutorial({
-    userId: profile?.id,
+    userId: pwaResolved ? profile?.id : undefined,
     setActiveTab,
     setLoggerOpen,
   });
+
+  const handlePwaResolved = useCallback(() => {
+    setPwaResolved(true);
+  }, []);
 
   useEffect(() => {
     if (!profile) return;
@@ -200,7 +206,7 @@ export function App() {
         onSkip={tutorial.skipTutorial}
       />
 
-      <PwaInstallModal suppressed={tutorial.isOpen} />
+      <PwaInstallModal onResolved={handlePwaResolved} />
 
       <BottomTabBar
         activeTab={activeTab}

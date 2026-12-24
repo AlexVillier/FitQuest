@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import ReactDOM from 'react-dom';
 import { Sparkles, ChevronRight, ChevronLeft, X } from 'lucide-react';
 import type { TutorialStep } from '../hooks/useTutorial';
 import { PixelHeroAvatar } from './PixelArt';
@@ -122,7 +123,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
     };
   }, [isOpen]);
 
-  // Lift only the specific spotlighted target above z-40 dim panels;
+  // Lift only the specific spotlighted target above dim panels;
   // disable pointer events on the element itself when not interactable.
   useEffect(() => {
     if (!isOpen || !step.targetSelector) return;
@@ -143,11 +144,15 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       prevZIndex = el.style.zIndex;
       prevPointerEvents = el.style.pointerEvents;
 
-      if (window.getComputedStyle(el).position === 'static') {
-        el.style.position = 'relative';
-      }
-      el.style.zIndex = '45';
-      if (!step.allowTargetInteraction) {
+      // Only lift into the 9992 layer when the user needs to interact with the target.
+      // Tall display panels (like hero-appearance / rivals-form) stay under the 9991
+      // backdrop cutout so they can never overlap the nav bar or Guild Guide dialog.
+      if (step.allowTargetInteraction) {
+        if (window.getComputedStyle(el).position === 'static') {
+          el.style.position = 'relative';
+        }
+        el.style.zIndex = '9992';
+      } else {
         el.style.pointerEvents = 'none';
       }
     };
@@ -186,11 +191,29 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
 
       const bounds = el.getBoundingClientRect();
       const pad = 6;
+      const dialogHeight = dialogRef.current?.getBoundingClientRect().height ?? 210;
+      const navReserve = step.openLoggerModal ? 16 : 92;
+      const isFixedTarget =
+        window.getComputedStyle(el).position === 'fixed' ||
+        Boolean(el.closest('nav.fixed'));
+
+      let top = Math.max(8, bounds.top - pad);
+      let bottom = bounds.bottom + pad;
+
+      if (!isFixedTarget) {
+        const minTop = placeAtTop ? dialogHeight + 20 : 12;
+        const maxBottom =
+          window.innerHeight - (placeAtTop ? navReserve : dialogHeight + 28);
+        top = Math.max(minTop, bounds.top - pad);
+        bottom = Math.min(maxBottom, bounds.bottom + pad);
+      }
+
+      const height = Math.max(0, bottom - top);
       setRect({
-        top: Math.max(8, bounds.top - pad),
+        top,
         left: Math.max(8, bounds.left - pad),
         width: Math.min(window.innerWidth - 16, bounds.width + pad * 2),
-        height: bounds.height + pad * 2,
+        height,
       });
     };
 
@@ -290,7 +313,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
     };
   }, [isOpen, step, onNext]);
 
-  if (!isOpen) return null;
+  if (!isOpen || typeof document === 'undefined') return null;
 
   const isLast = stepIndex === totalSteps - 1;
   const progressPct = Math.round(((stepIndex + 1) / totalSteps) * 100);
@@ -298,35 +321,40 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
   const vw = typeof window !== 'undefined' ? window.innerWidth : 480;
   const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
 
-  return (
-    <div className="pointer-events-none fixed inset-0 z-40">
+  return ReactDOM.createPortal(
+    <div className="pointer-events-none fixed inset-0" style={{ zIndex: 9990 }}>
       {/* Full-screen blocker only when no spotlight rect is active */}
       {!rect && (
-        <div className="pointer-events-auto fixed inset-0 z-40 bg-[#05040e]/80" />
+        <div
+          className="pointer-events-auto fixed inset-0 bg-[#05040e]/80"
+          style={{ zIndex: 9991 }}
+        />
       )}
 
       {/* Four-panel dark backdrop around the clear spotlight cutout */}
       {rect && (
         <>
           <div
-            className="pointer-events-auto fixed left-0 right-0 top-0 z-40 bg-[#05040e]/80"
-            style={{ height: Math.max(0, rect.top) }}
+            className="pointer-events-auto fixed left-0 right-0 top-0 bg-[#05040e]/80"
+            style={{ zIndex: 9991, height: Math.max(0, rect.top) }}
           />
           <div
-            className="pointer-events-auto fixed bottom-0 left-0 right-0 z-40 bg-[#05040e]/80"
-            style={{ top: Math.min(vh, rect.top + rect.height) }}
+            className="pointer-events-auto fixed bottom-0 left-0 right-0 bg-[#05040e]/80"
+            style={{ zIndex: 9991, top: Math.min(vh, rect.top + rect.height) }}
           />
           <div
-            className="pointer-events-auto fixed left-0 z-40 bg-[#05040e]/80"
+            className="pointer-events-auto fixed left-0 bg-[#05040e]/80"
             style={{
+              zIndex: 9991,
               top: rect.top,
               height: rect.height,
               width: Math.max(0, rect.left),
             }}
           />
           <div
-            className="pointer-events-auto fixed right-0 z-40 bg-[#05040e]/80"
+            className="pointer-events-auto fixed right-0 bg-[#05040e]/80"
             style={{
+              zIndex: 9991,
               top: rect.top,
               height: rect.height,
               left: Math.min(vw, rect.left + rect.width),
@@ -338,8 +366,9 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       {/* Clear Spotlight Border Frame above lifted target */}
       {rect && (
         <div
-          className="pointer-events-none fixed z-[46] border-[3px] border-amber-300 transition-all duration-200"
+          className="pointer-events-none fixed border-[3px] border-amber-300 transition-all duration-200"
           style={{
+            zIndex: 9993,
             top: rect.top,
             left: rect.left,
             width: rect.width,
@@ -352,14 +381,16 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
       {/* Guild Guide Dialog Box */}
       <div
         ref={dialogRef}
-        className={`pointer-events-auto fixed left-0 right-0 z-50 mx-auto max-w-md px-4 ${
+        className={`pointer-events-auto fixed left-0 right-0 mx-auto max-w-md px-4 ${
           placeAtTop ? 'top-3' : 'bottom-24'
         }`}
-        style={
-          placeAtTop
+        style={{
+          zIndex: 9995,
+          transform: 'translateZ(0)',
+          ...(placeAtTop
             ? { paddingTop: 'env(safe-area-inset-top)' }
-            : { paddingBottom: 'env(safe-area-inset-bottom)' }
-        }
+            : { paddingBottom: 'env(safe-area-inset-bottom)' }),
+        }}
       >
         <div className="rpg-window p-3.5 text-slate-100">
           <div className="mb-1.5 flex items-center justify-between gap-2">
@@ -438,6 +469,7 @@ export const TutorialOverlay: React.FC<TutorialOverlayProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

@@ -92,6 +92,7 @@ export const FITQUEST_TUTORIAL_STEPS: TutorialStep[] = [
     tab: 'rivals',
     targetSelector: '[data-tutorial="rivals-form"]',
     openLoggerModal: false,
+    dialogPosition: 'top',
     title: '1V1 WEEKLY RIVAL DUELS',
     body: 'Enter a friend’s exact username and set your weekly workout targets. Logging workouts advances your bar automatically—first to 100% wins a trophy relic and Guild Title.',
   },
